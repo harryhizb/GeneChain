@@ -1,106 +1,48 @@
-import { useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
-import { useApp } from "../App.jsx";
-import ConnectWallet from "./ConnectWallet.jsx";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useWeb3 } from "../context/Web3Context.jsx";
 
-const NAV_ITEMS = [
-  { path: "/", label: "Dashboard", icon: "⬡", exact: true },
-  { path: "/register", label: "Register Edit", icon: "＋" },
-  { path: "/my-edits", label: "My Edits", icon: "◈" },
-  { path: "/explore", label: "Explore", icon: "⊕" },
-  { path: "/similarity", label: "Similarity Check", icon: "≋" },
-  { path: "/provenance", label: "Provenance", icon: "◎" },
-  { path: "/admin", label: "Admin Panel", icon: "⚙", adminOnly: true },
-];
+function label(address) {
+  return address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "";
+}
 
 export default function Navbar() {
-  const { sidebarOpen, setSidebarOpen, isAdmin } = useApp();
-  const location = useLocation();
-
-  const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const { isAuthenticated, role, email, username, logout } = useAuth();
+  const { walletAddress, ethBalance, isConnecting, connectWallet, disconnectWallet } = useWeb3();
+  const signOut = () => {
+    if (role === "researcher") disconnectWallet();
+    else logout();
+  };
 
   return (
-    <>
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-20 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={`
-          fixed lg:static inset-y-0 left-0 z-30
-          flex flex-col bg-card border-r border-border
-          transition-all duration-300 ease-in-out
-          ${sidebarOpen ? "w-60" : "w-16"}
-          h-full overflow-hidden
-        `}
-      >
-        {/* Logo */}
-        <div className="flex items-center h-16 px-4 border-b border-border flex-shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/30 flex items-center justify-center flex-shrink-0 text-accent font-bold text-sm">
-              G
-            </div>
-            {sidebarOpen && (
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-text truncate">GeneChain</div>
-                <div className="text-xs text-text-dim truncate">Gene Edit Registry</div>
-              </div>
-            )}
-          </div>
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="ml-auto flex-shrink-0 text-text-dim hover:text-accent transition-colors p-1"
-            aria-label="Toggle sidebar"
-          >
-            {sidebarOpen ? "◀" : "▶"}
-          </button>
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex-1 py-4 px-2 overflow-y-auto">
-          <div className="space-y-1">
-            {visibleItems.map((item) => {
-              const isActive = item.exact
-                ? location.pathname === item.path
-                : location.pathname.startsWith(item.path);
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  title={!sidebarOpen ? item.label : undefined}
-                  className={`
-                    flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium
-                    transition-all duration-150 group relative
-                    ${isActive
-                      ? "bg-accent/10 text-accent border border-accent/20"
-                      : "text-text-dim hover:text-text hover:bg-border/50"}
-                  `}
-                >
-                  <span className={`text-base flex-shrink-0 ${isActive ? "text-accent" : "text-text-dim group-hover:text-text"}`}>
-                    {item.icon}
-                  </span>
-                  {sidebarOpen && (
-                    <span className="truncate">{item.label}</span>
-                  )}
-                  {isActive && (
-                    <span className="absolute right-2 w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
-                  )}
-                </NavLink>
-              );
-            })}
-          </div>
-        </nav>
-
-        {/* Wallet section */}
-        <div className="border-t border-border p-3 flex-shrink-0">
-          <ConnectWallet compact={!sidebarOpen} />
-        </div>
-      </aside>
-    </>
+    <nav className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-[#1e1e2e] bg-[#0a0a0f]/95 px-5 backdrop-blur">
+      <Link to="/" className="flex items-center gap-2">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#00ff88]/30 bg-[#00ff88]/10 font-bold text-[#00ff88]">GC</div>
+        <span className="text-lg font-black text-white">Gene<span className="text-[#00ff88]">Chain</span></span>
+      </Link>
+      <div className="flex items-center gap-3">
+        {!isAuthenticated ? (
+          <>
+            <Link to="/explore" className="hidden text-sm text-[#9ca3af] transition hover:text-white sm:inline">Explore</Link>
+            <Link to="/login" className="hidden text-sm text-[#9ca3af] transition hover:text-white sm:inline">Admin Sign In</Link>
+            <button onClick={() => connectWallet(true)} disabled={isConnecting} className="rounded-lg bg-[#00ff88] px-4 py-2 text-sm font-bold text-black transition hover:scale-[1.02] disabled:opacity-60">
+              {isConnecting ? "Connecting..." : "Connect Wallet"}
+            </button>
+          </>
+        ) : role === "admin" ? (
+          <>
+            <span className="rounded-full border border-[#00ff88]/30 bg-[#00ff88]/10 px-3 py-1 text-xs font-bold text-[#00ff88]">Admin</span>
+            <span className="hidden text-sm text-[#9ca3af] sm:inline">{email}</span>
+            <button onClick={signOut} className="rounded-lg border border-[#1e1e2e] px-3 py-2 text-sm text-[#9ca3af] transition hover:text-white">Logout</button>
+          </>
+        ) : (
+          <>
+            <span className="hidden text-sm text-white sm:inline">{username || label(walletAddress)}</span>
+            <span className="hidden rounded-lg border border-[#1e1e2e] px-3 py-2 font-mono text-xs text-[#00ff88] sm:inline">{ethBalance} ETH</span>
+            <button onClick={signOut} className="rounded-lg border border-[#1e1e2e] px-3 py-2 text-sm text-[#9ca3af] transition hover:text-white">Disconnect</button>
+          </>
+        )}
+      </div>
+    </nav>
   );
 }

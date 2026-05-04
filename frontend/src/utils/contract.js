@@ -44,7 +44,33 @@ export async function ensureCorrectNetwork() {
   if (!window.ethereum) throw new Error("MetaMask not found.");
   const chainId = await getCurrentChainId();
   const supported = [31337, 11155111];
-  if (supported.includes(chainId)) return;
+  const preferred = Number(import.meta.env.VITE_NETWORK_ID || 11155111);
+  if (chainId === preferred) return;
+  if (supported.includes(chainId) && !preferred) return;
+  if (preferred === 11155111) {
+    try {
+      await window.ethereum.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: "0xaa36a7" }],
+      });
+      return;
+    } catch (switchError) {
+      if (switchError.code === 4902) {
+        await window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: "0xaa36a7",
+            chainName: "Sepolia",
+            rpcUrls: ["https://rpc.sepolia.org"],
+            blockExplorerUrls: ["https://sepolia.etherscan.io"],
+            nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
+          }],
+        });
+        return;
+      }
+      throw switchError;
+    }
+  }
   try {
     await window.ethereum.request({
       method: "wallet_switchEthereumChain",
