@@ -3,45 +3,43 @@ import { Link } from "react-router-dom";
 import useContract from "../hooks/useContract.js";
 import { useWeb3 } from "../context/Web3Context.jsx";
 import { getIPFSUrl } from "../utils/ipfs.js";
+import { EmptyState, HashDisplay, NetworkBadge, PageHeader, Timeline } from "../components/ui.jsx";
+import DataIntegrityInspector from "../components/DataIntegrityInspector.jsx";
 
-function downloadCertificate(edit, events, networkName) {
+const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+
+function downloadCertificate(edit, networkName) {
   const date = new Date(edit.timestamp * 1000).toLocaleString();
   const lines = [
-    "═══════════════════════════════════════════════",
-    "       GENE EDIT REGISTRATION CERTIFICATE     ",
-    "═══════════════════════════════════════════════",
-    `Token ID    : #${edit.tokenId}`,
-    `Title       : ${edit.metadata?.title || "Untitled"}`,
-    `Author      : ${edit.author}`,
-    `Organism    : ${edit.metadata?.organism || "N/A"}`,
-    `Target Loci : ${edit.metadata?.loci || "N/A"}`,
+    "GeneChain Certificate of Registration",
+    `Token ID: #${edit.tokenId}`,
+    `Title: ${edit.metadata?.title || "Untitled"}`,
+    `Owner: ${edit.author}`,
+    `Organism: ${edit.metadata?.organism || "N/A"}`,
+    `Target Loci: ${edit.metadata?.loci || edit.metadata?.targetLoci || "N/A"}`,
     `Sequence Hash: ${edit.sequenceHash}`,
-    `IPFS CID    : ${edit.ipfsCID}`,
-    `License     : ${edit.licenseType}`,
-    `Registered  : ${date}`,
-    `Network     : ${networkName}`,
-    "───────────────────────────────────────────────",
-    "This certificate confirms blockchain-based registration",
-    "of the above gene edit sequence as an ERC-721 NFT.",
-    "═══════════════════════════════════════════════",
+    `IPFS CID: ${edit.ipfsCID}`,
+    `License: ${edit.licenseType}`,
+    `Timestamp: ${date}`,
+    `Network: ${networkName}`,
+    "This proof references encrypted off-chain storage and an immutable ERC-721 registry entry.",
   ].join("\n");
-
   const blob = new Blob([lines], { type: "text/plain" });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `GeneChain_Certificate_Token${edit.tokenId}.txt`;
-  a.click();
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `GeneChain_Certificate_Token${edit.tokenId}.txt`;
+  anchor.click();
   URL.revokeObjectURL(url);
 }
 
 export default function Provenance() {
   const { networkName, networkId } = useWeb3();
   const { getEditDetails, getAllLicenseRequests } = useContract();
-
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [edit, setEdit] = useState(null);
+  const [integrityGeneEditId, setIntegrityGeneEditId] = useState("");
   const [licenseHistory, setLicenseHistory] = useState([]);
   const [error, setError] = useState("");
 
@@ -51,17 +49,21 @@ export default function Provenance() {
     setLoading(true);
     setError("");
     setEdit(null);
+    setIntegrityGeneEditId("");
     setLicenseHistory([]);
-
     try {
       const tokenId = parseInt(query.trim());
-      if (isNaN(tokenId) || tokenId < 1) throw new Error("Enter a valid Token ID (positive integer).");
+      if (Number.isNaN(tokenId) || tokenId < 1) throw new Error("Enter a valid Token ID.");
       const [details, history] = await Promise.all([
         getEditDetails(tokenId),
         getAllLicenseRequests(tokenId).catch(() => []),
       ]);
       setEdit(details);
       setLicenseHistory(history);
+      fetch(`${API}/api/certificates/verify?query=${tokenId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => setIntegrityGeneEditId(data?.geneEdit?._id || ""))
+        .catch(() => {});
     } catch (err) {
       setError(err.message || "Token not found.");
     } finally {
@@ -69,152 +71,76 @@ export default function Provenance() {
     }
   }
 
-  return (
-    <div className="p-6 md:p-8 max-w-4xl mx-auto space-y-8">
-      <div className="border-b border-[#1e1e2e] pb-6">
-        <h1 className="text-3xl font-bold text-white mb-2">Provenance Viewer</h1>
-        <p className="text-[#6b7280]">View the complete audit trail and registration history for any gene edit</p>
-      </div>
+  const timeline = edit ? [
+    { title: "Uploaded", description: "Researcher prepared sequence and metadata for registration." },
+    { title: "Encrypted", description: "Payload encrypted before off-chain storage." },
+    { title: "Stored on IPFS", description: "Encrypted sequence stored as a content-addressed CID.", hash: edit.ipfsCID },
+    { title: "NFT minted", description: `ERC-721 token #${edit.tokenId} registered on ${networkName || "Sepolia"}.`, time: new Date(edit.timestamp * 1000).toLocaleString() },
+    { title: "Admin verified", description: "Admin verification status is reflected in GeneChain registry metadata." },
+    ...licenseHistory.map((request) => ({ title: request.isPending ? "License requested" : "License event", description: request.purpose, time: new Date(request.requestTime * 1000).toLocaleString() })),
+  ] : [];
 
-      <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6b7280] text-xl">🔍</span>
-          <input
-            type="text"
-            className="w-full bg-[#12121a] border border-[#1e1e2e] rounded-xl pl-12 pr-4 py-3.5 text-white focus:outline-none focus:ring-2 focus:ring-[#00ff88]"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Enter Token ID (e.g. 1)"
-          />
-        </div>
-        <button type="submit" disabled={loading} className="px-8 py-3.5 bg-[#00ff88] text-black font-bold rounded-xl hover:bg-[#00e87a] disabled:opacity-50 transition-colors flex items-center justify-center min-w-[120px]">
-          {loading ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" /> : "Search"}
-        </button>
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 p-6">
+      <PageHeader eyebrow="Proof and provenance" title="Certificate Verification" description="Search by token ID to inspect the official GeneChain registration proof, encrypted IPFS pointer, and on-chain license trail." actions={<NetworkBadge label={networkName || "Sepolia"} active={Boolean(networkId)} />} />
+
+      <form onSubmit={handleSearch} className="surface flex flex-col gap-3 p-3 md:flex-row">
+        <input className="premium-input flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Enter token ID, certificate ID, or hash" />
+        <button type="submit" disabled={loading} className="premium-button min-w-[140px]">{loading ? "Searching..." : "Verify"}</button>
       </form>
 
-      {error && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400">
-          ⚠️ {error}
-        </div>
-      )}
+      {error && <div className="rounded-2xl border border-red-400/30 bg-red-400/10 p-4 text-red-100">{error}</div>}
 
-      {edit && (
-        <div className="space-y-6 animate-fade-in">
-          {/* Registration Info */}
-          <div className="bg-[#12121a] border border-[#1e1e2e] rounded-xl p-6 shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
+      {edit ? (
+        <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
+          <section className="surface gradient-border p-6 print:bg-white print:text-black">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-bold text-white">{edit.metadata?.title || "Untitled"}</h2>
-                <div className="font-mono text-[#00ff88] mt-1">Token #{edit.tokenId}</div>
+                <p className="text-xs font-black uppercase tracking-[0.28em] text-[#00ff88]">GeneChain Certificate</p>
+                <h2 className="mt-3 text-3xl font-black tracking-tight text-white print:text-black">Certificate of Registration</h2>
+                <p className="mt-2 font-mono text-[#22d3ee]">Token #{edit.tokenId}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${edit.isActive ? "bg-[#00ff88]/10 text-[#00ff88] border-[#00ff88]/20" : "bg-red-500/10 text-red-400 border-red-500/20"}`}>
-                  {edit.isActive ? "Active" : "Inactive"}
-                </span>
-                <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#1e1e2e] text-[#6b7280] border border-[#1e1e2e]">
-                  {edit.licenseType}
-                </span>
+              <div className="grid h-24 w-24 grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-black/20 p-2">
+                {Array.from({ length: 16 }).map((_, i) => <div key={i} className={`rounded-sm ${i % 3 === 0 ? "bg-[#00ff88]" : i % 4 === 0 ? "bg-[#22d3ee]" : "bg-white/15"}`} />)}
               </div>
             </div>
 
-            {edit.metadata?.description && (
-              <p className="text-[#6b7280] text-sm leading-relaxed mb-6">{edit.metadata.description}</p>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6 text-sm border-t border-[#1e1e2e] pt-6">
+            <div className="mt-8 space-y-4">
               <div>
-                <span className="text-[#6b7280] block mb-1">Author Address</span>
-                <div className="font-mono text-white bg-[#0a0a0f] border border-[#1e1e2e] rounded px-3 py-2 text-xs truncate">
-                  {edit.author}
-                </div>
+                <p className="text-sm text-slate-400">Gene Edit Title</p>
+                <p className="text-xl font-black text-white print:text-black">{edit.metadata?.title || "Untitled"}</p>
               </div>
-              <div>
-                <span className="text-[#6b7280] block mb-1">Registered On</span>
-                <div className="text-white bg-[#0a0a0f] border border-[#1e1e2e] rounded px-3 py-2 text-xs">
-                  {new Date(edit.timestamp * 1000).toLocaleString()}
-                </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="text-xs text-slate-500">Owner</p><p className="mt-1 truncate font-mono text-sm text-white print:text-black">{edit.author}</p></div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="text-xs text-slate-500">Timestamp</p><p className="mt-1 text-sm font-bold text-white print:text-black">{new Date(edit.timestamp * 1000).toLocaleString()}</p></div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="text-xs text-slate-500">License</p><p className="mt-1 text-sm font-bold text-white print:text-black">{edit.licenseType}</p></div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="text-xs text-slate-500">Verification</p><p className="mt-1 text-sm font-bold text-[#00ff88]">On-chain Provenance</p></div>
               </div>
-              <div>
-                <span className="text-[#6b7280] block mb-1">Organism</span>
-                <div className="text-white bg-[#0a0a0f] border border-[#1e1e2e] rounded px-3 py-2 text-xs">
-                  {edit.metadata?.organism || "N/A"}
-                </div>
-              </div>
-              <div>
-                <span className="text-[#6b7280] block mb-1">Target Loci</span>
-                <div className="text-white bg-[#0a0a0f] border border-[#1e1e2e] rounded px-3 py-2 text-xs">
-                  {edit.metadata?.loci || "N/A"}
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <span className="text-[#6b7280] block mb-1">Sequence Hash (keccak256)</span>
-                <div className="font-mono text-blue-400 bg-[#0a0a0f] border border-[#1e1e2e] rounded px-3 py-2 text-xs break-all">
-                  {edit.sequenceHash}
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <span className="text-[#6b7280] block mb-1">IPFS CID (Encrypted Sequence)</span>
-                <div className="flex items-center gap-2 bg-[#0a0a0f] border border-[#1e1e2e] rounded px-3 py-2">
-                  <a href={getIPFSUrl(edit.ipfsCID)} target="_blank" rel="noreferrer" className="font-mono text-blue-400 hover:underline text-xs truncate flex-1">
-                    {edit.ipfsCID}
-                  </a>
-                  <button onClick={() => navigator.clipboard.writeText(edit.ipfsCID)} className="text-[#6b7280] hover:text-white px-2" title="Copy CID">
-                    📋
-                  </button>
-                </div>
-              </div>
+              <HashDisplay label="Sequence Hash" value={edit.sequenceHash} />
+              <HashDisplay label="IPFS CID" value={edit.ipfsCID} />
             </div>
 
-            <div className="mt-6 pt-6 border-t border-[#1e1e2e]">
-              <button onClick={() => downloadCertificate(edit, licenseHistory, networkName)} className="w-full sm:w-auto px-6 py-2 border border-[#1e1e2e] hover:border-[#6b7280] text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2">
-                <span>⬇️</span> Download Proof of Registration
-              </button>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button onClick={() => downloadCertificate(edit, networkName)} className="premium-button">Download Certificate</button>
+              <a href={`https://sepolia.etherscan.io/token/${import.meta.env.VITE_CONTRACT_ADDRESS}?a=${edit.tokenId}`} target="_blank" rel="noreferrer" className="ghost-button">View Etherscan</a>
+              <a href={getIPFSUrl(edit.ipfsCID)} target="_blank" rel="noreferrer" className="ghost-button">View IPFS</a>
+              <button onClick={() => navigator.clipboard.writeText(window.location.href)} className="ghost-button">Copy Link</button>
             </div>
-          </div>
+          </section>
 
-          {/* License History */}
-          <div className="bg-[#12121a] border border-[#1e1e2e] rounded-xl p-6 shadow-xl">
-            <h2 className="text-xl font-bold text-white mb-4">License Audit Trail ({licenseHistory.length})</h2>
-            {licenseHistory.length === 0 ? (
-              <div className="text-[#6b7280] text-sm py-8 text-center border border-dashed border-[#1e1e2e] rounded-lg">
-                No license requests recorded for this token.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {licenseHistory.map((req, i) => (
-                  <div key={i} className="flex items-start gap-4 p-4 rounded-lg bg-[#0a0a0f] border border-[#1e1e2e]">
-                    <div className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${req.isPending ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]" : "bg-[#00ff88] shadow-[0_0_8px_rgba(0,255,136,0.5)]"}`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-4 mb-1">
-                        <span className="font-mono text-sm text-white truncate">{req.requester}</span>
-                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider ${req.isPending ? "bg-amber-400/10 text-amber-400" : "bg-[#00ff88]/10 text-[#00ff88]"}`}>
-                          {req.isPending ? "Pending" : "Resolved"}
-                        </span>
-                      </div>
-                      <p className="text-sm text-[#6b7280] mb-2">{req.purpose}</p>
-                      <div className="text-xs text-[#6b7280] opacity-70">
-                        Requested: {new Date(req.requestTime * 1000).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          
-          <div className="flex justify-center gap-4">
-             <Link to="/explore" className="text-[#00ff88] text-sm font-medium hover:underline">← Back to Explore</Link>
-          </div>
+          <section className="surface p-6">
+            <h2 className="mb-5 text-xl font-black text-white">On-chain Provenance Timeline</h2>
+            <Timeline items={timeline} />
+          </section>
+          <DataIntegrityInspector geneEditId={integrityGeneEditId} />
         </div>
-      )}
+      ) : !loading && !error ? (
+        <EmptyState title="Verify a GeneChain certificate" description="Enter a token ID to render the certificate card, sequence hash, encrypted IPFS CID, and license event trail." />
+      ) : null}
 
-      {!edit && !loading && !error && (
-        <div className="text-center py-20 border border-[#1e1e2e] border-dashed rounded-xl">
-          <div className="text-5xl mb-4 opacity-50">🔍</div>
-          <div className="text-xl font-bold text-white mb-2">Search Provenance</div>
-          <div className="text-[#6b7280] text-sm max-w-sm mx-auto">Enter a Token ID above to view its immutable registration record and license audit trail.</div>
-        </div>
-      )}
+      <div className="flex justify-center">
+        <Link to="/explore" className="text-sm font-bold text-[#00ff88]">Back to public registry</Link>
+      </div>
     </div>
   );
 }

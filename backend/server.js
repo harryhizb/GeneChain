@@ -12,6 +12,12 @@ const authRouter = require("./routes/auth");
 const geneEditsRouter = require("./routes/geneEdits");
 const licensesRouter = require("./routes/licenses");
 const adminRouter = require("./routes/admin");
+const certificatesRouter = require("./routes/certificates");
+const integrityRouter = require("./routes/integrity");
+const usersRouter = require("./routes/users");
+const researchersRouter = require("./routes/researchers");
+const institutionsRouter = require("./routes/institutions");
+const supportRouter = require("./routes/support");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -34,6 +40,12 @@ app.use("/api/admin", adminRouter);
 app.use("/api/similarity", similarityRouter);
 app.use("/api/upload", uploadRouter);
 app.use("/api/registrations", registrationsRouter);
+app.use("/api/certificates", certificatesRouter);
+app.use("/api/integrity", integrityRouter);
+app.use("/api/users", usersRouter);
+app.use("/api/researchers", researchersRouter);
+app.use("/api/institutions", institutionsRouter);
+app.use("/api/support", supportRouter);
 
 app.get("/api/health", (_req, res) => {
   const network = process.env.NETWORK || "localhost";

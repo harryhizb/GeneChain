@@ -3,6 +3,10 @@ const GeneEdit = require("../models/GeneEdit");
 const RegistrationLicense = require("../models/RegistrationLicense");
 const User = require("../models/User");
 const AuditLog = require("../models/AuditLog");
+const Institution = require("../models/Institution");
+const LicenseRequest = require("../models/LicenseRequest");
+const LicenseAgreement = require("../models/LicenseAgreement");
+const ContactMessage = require("../models/ContactMessage");
 const { verifyAdmin } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -14,10 +18,26 @@ router.get("/gene-edits", verifyAdmin, async (req, res, next) => {
     const query = {};
     if (req.query.status) query.status = req.query.status;
     if (req.query.license) query.licenseType = req.query.license;
-    const [items, total] = await Promise.all([
+    const [itemsRaw, total] = await Promise.all([
       GeneEdit.find(query).sort({ submittedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
       GeneEdit.countDocuments(query),
     ]);
+    const wallets = [...new Set(itemsRaw.map((item) => item.authorWallet).filter(Boolean))];
+    const users = await User.find({ walletAddress: { $in: wallets } }).lean();
+    const userMap = Object.fromEntries(users.map((user) => [user.walletAddress, user]));
+    const items = itemsRaw.map((item) => {
+      const row = item.toObject();
+      const profile = userMap[row.authorWallet];
+      row.authorUsername = profile?.displayName || profile?.username || row.authorUsername;
+      row.authorInstitution = profile?.institution;
+      row.authorProfile = profile ? {
+        displayName: profile.displayName || profile.username,
+        institution: profile.institution,
+        title: profile.title,
+        verifiedResearcher: profile.verifiedResearcher,
+      } : null;
+      return row;
+    });
     res.json({ items, geneEdits: items, total, page, pages: Math.ceil(total / limit) || 1 });
   } catch (err) {
     next(err);
@@ -204,6 +224,109 @@ router.get("/audit-logs", verifyAdmin, async (req, res, next) => {
       AuditLog.countDocuments(),
     ]);
     res.json({ items, auditLogs: items, total, page, pages: Math.ceil(total / limit) || 1 });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/registration-licenses", verifyAdmin, async (req, res, next) => {
+  try {
+    const query = {};
+    if (req.query.status) query.status = req.query.status;
+    const items = await RegistrationLicense.find(query).sort({ updatedAt: -1 }).limit(200).lean();
+    const geneIds = items.map((item) => item.geneEditId).filter(Boolean);
+    const edits = await GeneEdit.find({ _id: { $in: geneIds } }).lean();
+    const editMap = Object.fromEntries(edits.map((edit) => [String(edit._id), edit]));
+    res.json({
+      items: items.map((item) => ({ ...item, geneEdit: editMap[String(item.geneEditId)] || null })),
+      registrationLicenses: items,
+      total: items.length,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/license-agreements", verifyAdmin, async (req, res, next) => {
+  try {
+    const agreements = await LicenseAgreement.find().sort({ issuedAt: -1 }).limit(200).lean();
+    const requestIds = agreements.map((item) => item.licenseRequestId).filter(Boolean);
+    const geneIds = agreements.map((item) => item.geneEditId).filter(Boolean);
+    const [requests, edits] = await Promise.all([
+      LicenseRequest.find({ _id: { $in: requestIds } }).lean(),
+      GeneEdit.find({ _id: { $in: geneIds } }).lean(),
+    ]);
+    const requestMap = Object.fromEntries(requests.map((item) => [String(item._id), item]));
+    const editMap = Object.fromEntries(edits.map((item) => [String(item._id), item]));
+    const items = agreements.map((item) => ({
+      ...item,
+      request: requestMap[String(item.licenseRequestId)] || null,
+      geneEdit: editMap[String(item.geneEditId)] || null,
+    }));
+    res.json({ items, licenseAgreements: items, total: items.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/contact-messages", verifyAdmin, async (req, res, next) => {
+  try {
+    const query = {};
+    if (req.query.status) query.status = req.query.status;
+    const items = await ContactMessage.find(query).sort({ createdAt: -1 }).limit(200).lean();
+    res.json({ items, contactMessages: items, total: items.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch("/contact-messages/:id", verifyAdmin, async (req, res, next) => {
+  try {
+    const item = await ContactMessage.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status: req.body.status || "answered", adminReply: req.body.adminReply, repliedBy: req.admin.email, repliedAt: new Date() } },
+      { new: true }
+    );
+    if (!item) return res.status(404).json({ error: "Message not found." });
+    res.json({ message: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/institutions", verifyAdmin, async (req, res, next) => {
+  try {
+    const item = await Institution.create({
+      name: req.body.name,
+      type: req.body.type || "Other",
+      country: req.body.country,
+      website: req.body.website,
+      verifiedInstitution: Boolean(req.body.verifiedInstitution),
+    });
+    res.status(201).json({ institution: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch("/institutions/:id/verify", verifyAdmin, async (req, res, next) => {
+  try {
+    const item = await Institution.findByIdAndUpdate(
+      req.params.id,
+      { $set: { verifiedInstitution: req.body.verifiedInstitution ?? true } },
+      { new: true }
+    );
+    if (!item) return res.status(404).json({ error: "Institution not found." });
+    await AuditLog.create({
+      action: "institution_verified",
+      actor: req.admin.email,
+      actorWallet: req.admin.email,
+      actorRole: "admin",
+      targetType: "institution",
+      targetId: String(item._id),
+      details: { name: item.name, verifiedInstitution: item.verifiedInstitution },
+    });
+    res.json({ institution: item });
   } catch (err) {
     next(err);
   }

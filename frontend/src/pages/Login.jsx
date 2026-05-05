@@ -37,21 +37,25 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-64px)] items-center justify-center bg-[#0a0a0f] p-4">
-      <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-xl border border-[#1e1e2e] bg-[#12121a] p-8">
-        <div>
-          <p className="text-sm font-bold uppercase tracking-wider text-[#00ff88]">Admin Sign In</p>
-          <h1 className="mt-2 text-2xl font-black text-white">GeneChain Review Console</h1>
+    <div className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-[#05070d] p-4">
+      <div className="animated-grid absolute inset-0 opacity-20" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,rgba(0,255,136,0.16),transparent_30rem),radial-gradient(circle_at_80%_80%,rgba(139,92,246,0.14),transparent_28rem)]" />
+      <form onSubmit={submit} className="surface gradient-border relative w-full max-w-md space-y-5 p-8">
+        <div className="text-center">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#00ff88]/30 bg-[#00ff88]/10 font-black text-[#00ff88]">GC</div>
+          <p className="text-xs font-black uppercase tracking-[0.28em] text-[#00ff88]">Admin Sign In</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-white">GeneChain Review Console</h1>
+          <p className="mt-2 text-sm text-slate-400">Institutional verification, audit logs, and compliance review.</p>
         </div>
         <label className="block text-sm text-[#9ca3af]">
           Email
-          <input className="mt-2 w-full rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] px-4 py-3 text-white outline-none focus:ring-2 focus:ring-[#00ff88]" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="premium-input mt-2 w-full" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="block text-sm text-[#9ca3af]">
           Password
-          <input className="mt-2 w-full rounded-lg border border-[#1e1e2e] bg-[#0a0a0f] px-4 py-3 text-white outline-none focus:ring-2 focus:ring-[#00ff88]" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Admin@12345" />
+          <input className="premium-input mt-2 w-full" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Admin@12345" />
         </label>
-        <button disabled={loading} className="w-full rounded-lg bg-[#00ff88] px-4 py-3 font-bold text-black transition hover:scale-[1.02] disabled:opacity-60">{loading ? "Signing in..." : "Admin Sign In"}</button>
+        <button disabled={loading} className="premium-button w-full">{loading ? "Signing in..." : "Admin Sign In"}</button>
       </form>
     </div>
   );

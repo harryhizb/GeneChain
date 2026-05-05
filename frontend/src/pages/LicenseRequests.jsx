@@ -1,50 +1,143 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { approveLicense, rejectLicense } from "../utils/contract.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import StatusBadge from "../components/StatusBadge.jsx";
+import ApproveLicenseModal from "../components/ApproveLicenseModal.jsx";
+import LicenseRequestCard from "../components/LicenseRequestCard.jsx";
+import LicenseRequestTabs from "../components/LicenseRequestTabs.jsx";
+import RejectLicenseModal from "../components/RejectLicenseModal.jsx";
+import { EmptyState, FilterBar, PageHeader } from "../components/ui.jsx";
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const FILTERS = ["All", "Pending", "Approved", "Rejected", "Verified"];
 
 export default function LicenseRequests() {
-  const { getAuthHeader } = useAuth();
-  const [items, setItems] = useState([]);
-  const [loadingId, setLoadingId] = useState(null);
+  const { getAuthHeader, walletAddress } = useAuth();
+  const [tab, setTab] = useState("incoming");
+  const [incoming, setIncoming] = useState([]);
+  const [outgoing, setOutgoing] = useState([]);
+  const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [approving, setApproving] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [loadingId, setLoadingId] = useState("");
 
   async function load() {
-    const data = await fetch(`${API}/api/licenses/incoming`, { headers: getAuthHeader() }).then((r) => r.json());
-    setItems(data.items || []);
+    if (!walletAddress) return;
+    const headers = getAuthHeader();
+    const [inData, outData] = await Promise.all([
+      fetch(`${API}/api/licenses/incoming/${walletAddress}`, { headers }).then((r) => r.json()),
+      fetch(`${API}/api/licenses/outgoing/${walletAddress}`, { headers }).then((r) => r.json()),
+    ]);
+    setIncoming(inData.items || []);
+    setOutgoing(outData.items || []);
   }
-  useEffect(() => { load(); }, []);
 
-  async function resolve(request, action) {
+  useEffect(() => { load(); }, [walletAddress]);
+
+  function matches(item) {
+    const license = item.license || {};
+    const statusOk = filter === "All"
+      || license.status === filter.toLowerCase()
+      || (filter === "Verified" && (item.agreement?.verificationStatus === "verified" || license.verificationStatus === "verified"));
+    const haystack = [
+      license.geneEditTitle,
+      license.agreementId,
+      license.tokenId,
+      license.requesterWallet,
+      license.ownerWallet,
+      item.requester?.displayName,
+      item.owner?.displayName,
+      item.requester?.institution,
+      item.owner?.institution,
+    ].filter(Boolean).join(" ").toLowerCase();
+    return statusOk && (!search || haystack.includes(search.toLowerCase()));
+  }
+
+  const rows = useMemo(() => (tab === "incoming" ? incoming : outgoing).filter(matches), [tab, incoming, outgoing, filter, search]);
+
+  async function approve(item) {
+    const request = item.license;
     setLoadingId(request._id);
     try {
-      let txHash;
-      if (action === "approve") {
-        toast.loading("Waiting for MetaMask...", { id: "license-action" });
-        txHash = (await approveLicense(request.tokenId, request.requesterWallet)).txHash;
-      } else {
-        toast.loading("Waiting for MetaMask...", { id: "license-action" });
-        txHash = (await rejectLicense(request.tokenId, request.requesterWallet)).txHash;
-      }
-      toast.loading(`TX submitted: ${txHash?.slice(0, 10)}...`, { id: "license-action" });
-      const res = await fetch(`${API}/api/licenses/${request._id}/${action}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...getAuthHeader() }, body: JSON.stringify({ transactionHash: txHash }) });
+      toast.loading("Confirm approval in MetaMask...", { id: "license-action" });
+      const { txHash } = await approveLicense(request.tokenId, request.requesterWallet);
+      const res = await fetch(`${API}/api/licenses/${request._id}/approve`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getAuthHeader() },
+        body: JSON.stringify({ transactionHash: txHash, txHash }),
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Request update failed");
-      toast.success(action === "approve" ? `License Granted. TX: ${txHash?.slice(0, 10)}...` : "License rejected.", { id: "license-action" });
+      if (!res.ok) throw new Error(data.error || "Approval failed.");
+      toast.success(`License approved. TX: ${txHash?.slice(0, 10)}...`, { id: "license-action" });
+      setApproving(null);
       load();
     } catch (err) {
       toast.error(err.message, { id: "license-action" });
     } finally {
-      setLoadingId(null);
+      setLoadingId("");
+    }
+  }
+
+  async function reject() {
+    const request = rejecting?.license;
+    if (!request || !rejectReason.trim()) return;
+    setLoadingId(request._id);
+    try {
+      let txHash = "";
+      try {
+        toast.loading("Confirm rejection in MetaMask...", { id: "license-action" });
+        txHash = (await rejectLicense(request.tokenId, request.requesterWallet)).txHash;
+      } catch {
+        toast.loading("Saving rejection reason...", { id: "license-action" });
+      }
+      const res = await fetch(`${API}/api/licenses/${request._id}/reject`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getAuthHeader() },
+        body: JSON.stringify({ txHash, transactionHash: txHash, rejectionReason: rejectReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Rejection failed.");
+      toast.success("License request rejected.", { id: "license-action" });
+      setRejecting(null);
+      setRejectReason("");
+      load();
+    } catch (err) {
+      toast.error(err.message, { id: "license-action" });
+    } finally {
+      setLoadingId("");
     }
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <h1 className="text-3xl font-black text-white">Incoming License Requests</h1>
-      <div className="overflow-x-auto rounded-xl border border-[#1e1e2e] bg-[#12121a]"><table className="w-full text-sm"><thead className="text-left text-[#9ca3af]"><tr><th className="p-4">Token</th><th>Title</th><th>Requester</th><th>Purpose</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>{items.map((r) => <tr key={r._id} className="border-t border-[#1e1e2e]"><td className="p-4">#{r.tokenId}</td><td className="text-white">{r.geneEditTitle}</td><td className="font-mono text-xs">{r.requesterWallet?.slice(0, 10)}...</td><td>{r.purpose}</td><td>{new Date(r.requestedAt).toLocaleDateString()}</td><td><StatusBadge status={r.status} /></td><td className="space-x-2">{r.status === "pending" ? <><button disabled={loadingId === r._id} onClick={() => resolve(r, "approve")} className="text-[#00ff88]">Approve</button><button disabled={loadingId === r._id} onClick={() => resolve(r, "reject")} className="text-red-300">Reject</button></> : "-"}</td></tr>)}</tbody></table>{!items.length && <div className="p-10 text-center text-[#9ca3af]">No incoming requests.</div>}</div>
+    <div className="mx-auto max-w-7xl space-y-8 p-6">
+      <PageHeader eyebrow="License management" title="License Requests" description="Track incoming owner approvals and outgoing use requests with profile details, agreement verification, and gated file access." />
+      <LicenseRequestTabs tab={tab} setTab={setTab} incomingCount={incoming.length} outgoingCount={outgoing.length} />
+      <FilterBar>
+        <div className="flex flex-wrap gap-2">
+          {FILTERS.map((item) => <button key={item} onClick={() => setFilter(item)} className={`rounded-xl px-3 py-2 text-sm font-bold ${filter === item ? "bg-[#00ff88] text-black" : "border border-white/10 bg-white/[0.03] text-slate-300"}`}>{item}</button>)}
+        </div>
+        <input className="premium-input min-w-0 flex-1" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search title, requester, owner, agreement ID, token ID..." />
+      </FilterBar>
+
+      <div className="grid gap-4">
+        {rows.map((item) => (
+          <LicenseRequestCard
+            key={item.license?._id}
+            item={item}
+            direction={tab}
+            onApprove={setApproving}
+            onReject={setRejecting}
+            getAuthHeader={getAuthHeader}
+            onChanged={load}
+          />
+        ))}
+        {!rows.length && <EmptyState title={`No ${tab} license requests`} description="Requests will appear here after a researcher submits a license agreement request." />}
+      </div>
+
+      <ApproveLicenseModal open={Boolean(approving)} item={approving} loading={loadingId === approving?.license?._id} onClose={() => setApproving(null)} onConfirm={() => approve(approving)} />
+      <RejectLicenseModal open={Boolean(rejecting)} value={rejectReason} onChange={setRejectReason} loading={loadingId === rejecting?.license?._id} onClose={() => { setRejecting(null); setRejectReason(""); }} onConfirm={reject} />
     </div>
   );
 }

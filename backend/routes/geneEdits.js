@@ -51,6 +51,28 @@ async function upsertRegistrationLicense(edit, status, history) {
   return license;
 }
 
+async function attachAuthorProfiles(items) {
+  const rows = items.map((item) => (typeof item.toObject === "function" ? item.toObject() : item));
+  const wallets = [...new Set(rows.map((item) => item.authorWallet).filter(Boolean))];
+  const users = await User.find({ walletAddress: { $in: wallets } }).lean();
+  const userMap = Object.fromEntries(users.map((user) => [user.walletAddress, user]));
+  return rows.map((item) => {
+    const profile = userMap[item.authorWallet];
+    if (!profile) return item;
+    return {
+      ...item,
+      authorUsername: profile.displayName || profile.username || item.authorUsername,
+      authorInstitution: profile.institution,
+      authorProfile: {
+        displayName: profile.displayName || profile.username,
+        institution: profile.institution,
+        title: profile.title,
+        verifiedResearcher: profile.verifiedResearcher,
+      },
+    };
+  });
+}
+
 router.post("/", verifyUser, async (req, res, next) => {
   try {
     const user = await User.findOne({ walletAddress: req.user.walletAddress });
@@ -86,7 +108,8 @@ router.get("/", async (req, res, next) => {
       GeneEdit.find(query).sort(sort).skip(skip).limit(limit),
       GeneEdit.countDocuments(query),
     ]);
-    res.json({ items, geneEdits: items, total, page, pages: Math.ceil(total / limit) || 1 });
+    const enriched = await attachAuthorProfiles(items);
+    res.json({ items: enriched, geneEdits: enriched, total, page, pages: Math.ceil(total / limit) || 1 });
   } catch (err) {
     next(err);
   }
@@ -95,7 +118,8 @@ router.get("/", async (req, res, next) => {
 router.get("/my", verifyUser, async (req, res, next) => {
   try {
     const items = await GeneEdit.find({ authorWallet: req.user.walletAddress }).sort({ createdAt: -1 });
-    res.json({ items, geneEdits: items, total: items.length });
+    const enriched = await attachAuthorProfiles(items);
+    res.json({ items: enriched, geneEdits: enriched, total: enriched.length });
   } catch (err) {
     next(err);
   }
@@ -105,7 +129,7 @@ router.get("/:id", async (req, res, next) => {
   try {
     const edit = await GeneEdit.findById(req.params.id);
     if (!edit) return res.status(404).json({ error: "Gene edit not found." });
-    if (edit.status === "approved") return res.json(edit);
+    if (edit.status === "approved") return res.json((await attachAuthorProfiles([edit]))[0]);
     const auth = req.headers.authorization;
     if (!auth) return res.status(401).json({ error: "Authentication required." });
     return verifyAny(req, res, () => {
