@@ -31,7 +31,7 @@ export default function SimilarityReport() {
         </div>
         <KmerOverlapViewer score={report.score} />
         <section className="surface p-6"><h2 className="mb-4 text-xl font-black text-white">Top 5 Similar Gene Edits</h2><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{(report.matches || []).length ? report.matches.map((match, i) => <SimilarityMatchCard key={`${match.tokenId}-${i}`} match={match} />) : <EmptyState title="No close matches" description="No high-confidence overlap candidates were returned for this report." />}</div></section>
-        <section className="surface p-6"><h2 className="mb-4 text-xl font-black text-white">Threshold Explanation</h2><p className="text-sm leading-6 text-slate-400">Less than 70% is classified as Likely Novel. 70% to 89% enters the warning threshold for Possible Derivative Work. 90% and above is flagged as Potential Infringement for admin review.</p><HashDisplay className="mt-4" label="Sequence hash" value={report.sequenceHash} /></section>
+        <section className="surface p-6"><h2 className="mb-4 text-xl font-black text-white">Threshold Explanation</h2><p className="text-sm leading-6 text-slate-400">Less than 70% is classified as likely novel. Higher similarity produces a warning for researcher review, but only an exact sequence hash blocks registration.</p><HashDisplay className="mt-4" label="Sequence hash" value={report.sequenceHash} /></section>
       </>}
     </div>
   );

@@ -1,10 +1,10 @@
 {
   "network": "sepolia",
   "chainId": 11155111,
-  "address": "0xBF090804436FB44bA8478C03389266bFf501FF10",
+  "address": "0x879681abcD3a9443F62c6c19BdE1FD9f32F861bc",
   "deployer": "0x1E5BEb68E1855B1453fC64A316a8a0E6586418ba",
-  "deployedAt": "2026-05-04T08:04:02.096Z",
-  "blockNumber": 10787055,
+  "deployedAt": "2026-07-02T20:37:04.252Z",
+  "blockNumber": 11189469,
   "abi": [
     {
       "inputs": [],
@@ -697,6 +697,45 @@
         }
       ],
       "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "recipient",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "ipfsCID",
+          "type": "string"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "seqHash",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "string",
+          "name": "licenseType",
+          "type": "string"
+        },
+        {
+          "internalType": "string",
+          "name": "metadata",
+          "type": "string"
+        }
+      ],
+      "name": "mintGeneEditFor",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
       "type": "function"
     },
     {

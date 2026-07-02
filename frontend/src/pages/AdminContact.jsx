@@ -23,9 +23,38 @@ export default function AdminContact() {
   const [admins, setAdmins] = useState([]);
   const [mode, setMode] = useState("assistant");
   const [text, setText] = useState("");
-  const [chat, setChat] = useState([
-    { role: "assistant", text: "Hi. Choose a FAQ below for an instant answer, or switch to Admin Chat to send a message to the platform admin." },
-  ]);
+  const [history, setHistory] = useState({
+    assistant: [{ role: "assistant", text: "Hi. Choose a FAQ below for an instant answer, or switch to Admin Chat to send a message to the platform admin." }],
+    admin: [{ role: "assistant", text: "Welcome to Admin Chat. Messages here are sent directly to the GeneChain admin team." }]
+  });
+
+  useEffect(() => {
+    if (!walletAddress) return;
+    fetch(`${API}/api/support/history?wallet=${walletAddress}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data.items) return;
+        const newAssistant = [{ role: "assistant", text: "Hi. Choose a FAQ below for an instant answer, or switch to Admin Chat to send a message to the platform admin." }];
+        const newAdmin = [{ role: "assistant", text: "Welcome to Admin Chat. Messages here are sent directly to the GeneChain admin team." }];
+        data.items.forEach((msg) => {
+          if (msg.type === "ai_question") {
+            newAssistant.push({ role: "user", text: msg.message });
+            if (msg.ruleResponse) newAssistant.push({ role: "assistant", text: msg.ruleResponse });
+          } else if (msg.type === "admin_contact" || !msg.type) {
+            newAdmin.push({ role: "user", text: msg.message });
+            if (msg.hasReply) {
+              if (msg.replies && msg.replies.length > 0) {
+                msg.replies.forEach((r) => newAdmin.push({ role: "admin", text: r.message }));
+              } else if (msg.adminReply) {
+                newAdmin.push({ role: "admin", text: msg.adminReply });
+              }
+            }
+          }
+        });
+        setHistory({ assistant: newAssistant, admin: newAdmin });
+      })
+      .catch((err) => console.error(err));
+  }, [walletAddress]);
 
   useEffect(() => {
     fetch(`${API}/api/support/admins`)
@@ -38,7 +67,7 @@ export default function AdminContact() {
   async function askAssistant(value = text) {
     const current = value.trim();
     if (!current) return;
-    setChat((items) => [...items, { role: "user", text: current }]);
+    setHistory((prev) => ({ ...prev, assistant: [...prev.assistant, { role: "user", text: current }] }));
     setText("");
     const res = await fetch(`${API}/api/support/ask`, {
       method: "POST",
@@ -51,13 +80,13 @@ export default function AdminContact() {
       }),
     });
     const data = await res.json();
-    setChat((items) => [...items, { role: "assistant", text: data.answer || "No answer available." }]);
+    setHistory((prev) => ({ ...prev, assistant: [...prev.assistant, { role: "assistant", text: data.answer || "No answer available." }] }));
   }
 
   async function contactAdmin() {
     const current = text.trim();
     if (!current) return toast.error("Type a message first.");
-    setChat((items) => [...items, { role: "user", text: current }]);
+    setHistory((prev) => ({ ...prev, admin: [...prev.admin, { role: "user", text: current }] }));
     setText("");
     const res = await fetch(`${API}/api/support/contact`, {
       method: "POST",
@@ -72,7 +101,6 @@ export default function AdminContact() {
     });
     const data = await res.json();
     if (!res.ok) return toast.error(data.error || "Message failed.");
-    setChat((items) => [...items, { role: "assistant", text: "Message delivered to admin inbox. You can continue sending follow-up messages here." }]);
   }
 
   function send() {
@@ -122,7 +150,7 @@ export default function AdminContact() {
           </header>
 
           <div className="flex-1 space-y-4 overflow-y-auto bg-black/10 p-5">
-            {chat.map((item, index) => (
+            {history[mode].map((item, index) => (
               <div key={index} className={`flex ${item.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[78%] rounded-3xl px-4 py-3 text-sm leading-6 shadow-lg ${item.role === "user" ? "rounded-br-md bg-[#00ff88] text-black shadow-[#00ff88]/10" : "rounded-bl-md border border-white/10 bg-white/[0.06] text-slate-100 shadow-black/20"}`}>
                   {item.text}

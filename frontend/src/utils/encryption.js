@@ -46,17 +46,18 @@ export function generateKey() {
 }
 
 /**
- * Hash a DNA sequence using keccak256 (for blockchain storage)
+ * Hash a normalized DNA sequence using SHA-256 (for MongoDB and Solidity bytes32 storage)
  * Normalizes the sequence (uppercase, no whitespace) before hashing
  * @param {string} sequenceContent - Raw or FASTA file content
  * @returns {string} bytes32 hex string (0x-prefixed)
  */
 export function hashSequence(sequenceContent) {
   try {
-    // Normalize: extract just the sequence data
     const normalized = normalizeSequence(sequenceContent);
-    const hash = ethers.keccak256(ethers.toUtf8Bytes(normalized));
-    return hash; // returns 0x-prefixed bytes32
+    if (!normalized || !/^[ACGTN]+$/i.test(normalized)) {
+      throw new Error("Sequence must contain only A, C, G, T, or N.");
+    }
+    return `0x${CryptoJS.SHA256(normalized).toString(CryptoJS.enc.Hex)}`;
   } catch (err) {
     throw new Error(`Hash computation failed: ${err.message}`);
   }

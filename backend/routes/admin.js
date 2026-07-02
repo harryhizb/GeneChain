@@ -44,158 +44,23 @@ router.get("/gene-edits", verifyAdmin, async (req, res, next) => {
   }
 });
 
-router.patch("/gene-edits/:id/approve", verifyAdmin, async (req, res, next) => {
-  try {
-    const edit = await GeneEdit.findById(req.params.id);
-    if (!edit) return res.status(404).json({ error: "Gene edit not found." });
-    if (edit.status !== "pending_review") return res.status(409).json({ error: "Only pending submissions can be approved." });
-    if (!edit.tokenId || !edit.transactionHash) {
-      return res.status(409).json({
-        error: "This submission has not been minted by the researcher yet. Ask the researcher to resubmit so MetaMask can create the Sepolia transaction before admin approval.",
-      });
-    }
-    edit.status = "approved";
-    edit.contractAddress = edit.contractAddress || process.env.CONTRACT_ADDRESS;
-    edit.reviewedBy = req.admin.email;
-    edit.reviewedAt = new Date();
-    await edit.save();
-    const registrationLicense = await RegistrationLicense.findOneAndUpdate(
-      { geneEditId: edit._id },
-      {
-        $set: {
-          tokenId: edit.tokenId,
-          transactionHash: edit.transactionHash,
-          contractAddress: edit.contractAddress,
-          title: edit.title,
-          ownerWallet: edit.authorWallet,
-          ownerUsername: edit.authorUsername,
-          licenseType: edit.licenseType,
-          customLicenseText: edit.customLicenseText,
-          status: "verified",
-          verificationNote: req.body.note || "Approved by admin.",
-          verifiedBy: req.admin.email,
-          verifiedAt: new Date(),
-          certificateNumber: `GC-${new Date().getFullYear()}-${String(edit.tokenId || edit._id).slice(-8).toUpperCase()}`,
-        },
-        $setOnInsert: { geneEditId: edit._id },
-        $push: {
-          provenance: {
-            action: "license_verified",
-            actor: req.admin.email,
-            actorRole: "admin",
-            note: req.body.note || "Registration license verified after admin approval.",
-            transactionHash: edit.transactionHash,
-            timestamp: new Date(),
-          },
-        },
-      },
-      { new: true, upsert: true }
-    );
-    await AuditLog.create({
-      action: "approved",
-      actorWallet: req.admin.email,
-      actorRole: "admin",
-      targetTokenId: edit.tokenId,
-      targetGeneEditId: edit._id.toString(),
-      note: req.body.note || "Approved by admin after researcher-paid Sepolia mint",
-    });
-    console.log(`[notification] Gene edit approved: ${edit.title} token=${edit.tokenId}`);
-    res.json({ tokenId: edit.tokenId, transactionHash: edit.transactionHash, status: "approved", geneEdit: edit, registrationLicense });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.patch("/gene-edits/:id/reject", verifyAdmin, async (req, res, next) => {
-  try {
-    const edit = await GeneEdit.findById(req.params.id);
-    if (!edit) return res.status(404).json({ error: "Gene edit not found." });
-    edit.status = "rejected";
-    edit.adminReviewNote = req.body.reason || "Rejected by admin.";
-    edit.reviewedBy = req.admin.email;
-    edit.reviewedAt = new Date();
-    await edit.save();
-    const registrationLicense = await RegistrationLicense.findOneAndUpdate(
-      { geneEditId: edit._id },
-      {
-        $set: {
-          title: edit.title,
-          ownerWallet: edit.authorWallet,
-          ownerUsername: edit.authorUsername,
-          licenseType: edit.licenseType,
-          customLicenseText: edit.customLicenseText,
-          tokenId: edit.tokenId,
-          transactionHash: edit.transactionHash,
-          contractAddress: edit.contractAddress,
-          status: "rejected",
-          verificationNote: edit.adminReviewNote,
-          rejectedBy: req.admin.email,
-          rejectedAt: new Date(),
-        },
-        $setOnInsert: { geneEditId: edit._id },
-        $push: {
-          provenance: {
-            action: "license_rejected",
-            actor: req.admin.email,
-            actorRole: "admin",
-            note: edit.adminReviewNote,
-            transactionHash: edit.transactionHash,
-            timestamp: new Date(),
-          },
-        },
-      },
-      { new: true, upsert: true }
-    );
-    await AuditLog.create({ action: "rejected", actorWallet: req.admin.email, actorRole: "admin", targetGeneEditId: edit._id.toString(), note: edit.adminReviewNote });
-    res.json({ status: "rejected", geneEdit: edit, registrationLicense });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.patch("/gene-edits/:id/flag", verifyAdmin, async (req, res, next) => {
-  try {
-    const edit = await GeneEdit.findById(req.params.id);
-    if (!edit) return res.status(404).json({ error: "Gene edit not found." });
-    const flag = req.body.isFlagged ?? !edit.isFlagged;
-    edit.isFlagged = flag;
-    edit.status = flag ? "flagged" : "approved";
-    edit.flagReason = flag ? (req.body.reason || "Flagged by admin.") : undefined;
-    edit.flaggedBy = flag ? req.admin.email : undefined;
-    await edit.save();
-    await RegistrationLicense.findOneAndUpdate(
-      { geneEditId: edit._id },
-      {
-        $set: { status: flag ? "flagged" : "verified", verificationNote: flag ? edit.flagReason : "Flag removed by admin." },
-        $push: {
-          provenance: {
-            action: flag ? "license_flagged" : "license_unflagged",
-            actor: req.admin.email,
-            actorRole: "admin",
-            note: flag ? edit.flagReason : "Flag removed by admin.",
-            timestamp: new Date(),
-          },
-        },
-      }
-    );
-    await AuditLog.create({ action: flag ? "flagged" : "unflagged", actorWallet: req.admin.email, actorRole: "admin", targetTokenId: edit.tokenId, targetGeneEditId: edit._id.toString(), note: edit.flagReason });
-    res.json(edit);
-  } catch (err) {
-    next(err);
-  }
-});
-
 router.get("/stats", verifyAdmin, async (_req, res, next) => {
   try {
-    const [totalRegistrations, pendingReview, rejected, flagged, totalUsers, licenseRows, perDay] = await Promise.all([
-      GeneEdit.countDocuments({ status: "approved" }),
-      GeneEdit.countDocuments({ status: "pending_review" }),
-      GeneEdit.countDocuments({ status: "rejected" }),
-      GeneEdit.countDocuments({ isFlagged: true }),
+    const [totalRegistrations, drafts, inactive, duplicateAttempts, totalUsers, googleUsers, metamaskUsers, didIdentities, relayerSubmitted, relayerConfirmed, relayerFailed, licenseRows, perDay] = await Promise.all([
+      GeneEdit.countDocuments({ status: "registered" }),
+      GeneEdit.countDocuments({ status: "draft" }),
+      GeneEdit.countDocuments({ status: "inactive" }),
+      AuditLog.countDocuments({ action: { $in: ["duplicate_blocked", "duplicate_check_blocked"] } }),
       User.countDocuments({ isActive: true }),
-      GeneEdit.aggregate([{ $match: { status: "approved" } }, { $group: { _id: "$licenseType", count: { $sum: 1 } } }]),
+      User.countDocuments({ authProvider: "google" }),
+      User.countDocuments({ authProvider: "metamask" }),
+      User.countDocuments({ did: { $exists: true, $ne: null } }),
+      AuditLog.countDocuments({ action: "relayer_transaction_submitted" }),
+      AuditLog.countDocuments({ action: "relayer_transaction_confirmed" }),
+      AuditLog.countDocuments({ action: "relayer_transaction_failed" }),
+      GeneEdit.aggregate([{ $match: { status: "registered" } }, { $group: { _id: "$licenseType", count: { $sum: 1 } } }]),
       GeneEdit.aggregate([
-        { $match: { status: "approved", createdAt: { $gte: new Date(Date.now() - 30 * 86400000) } } },
+        { $match: { status: "registered", createdAt: { $gte: new Date(Date.now() - 30 * 86400000) } } },
         { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } },
         { $sort: { _id: 1 } },
       ]),
@@ -203,10 +68,18 @@ router.get("/stats", verifyAdmin, async (_req, res, next) => {
     const licenseBreakdown = Object.fromEntries(licenseRows.map((row) => [row._id || "Unknown", row.count]));
     res.json({
       totalRegistrations,
-      pendingReview,
-      rejected,
-      flagged,
+      drafts,
+      inactive,
+      duplicateAttempts,
       totalUsers,
+      googleUsers,
+      metamaskUsers,
+      didIdentities,
+      embeddedWalletUsers: googleUsers,
+      metamaskWalletUsers: metamaskUsers,
+      relayerTransactions: relayerSubmitted,
+      relayerSuccessRate: relayerSubmitted ? Math.round((relayerConfirmed / relayerSubmitted) * 100) : 0,
+      relayerFailures: relayerFailed,
       licenseBreakdown,
       registrationsPerDay: perDay.map((row) => ({ date: row._id, count: row.count })),
     });
@@ -269,64 +142,12 @@ router.get("/license-agreements", verifyAdmin, async (req, res, next) => {
   }
 });
 
-router.get("/contact-messages", verifyAdmin, async (req, res, next) => {
+router.get("/messages", verifyAdmin, async (req, res, next) => {
   try {
     const query = {};
     if (req.query.status) query.status = req.query.status;
     const items = await ContactMessage.find(query).sort({ createdAt: -1 }).limit(200).lean();
     res.json({ items, contactMessages: items, total: items.length });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.patch("/contact-messages/:id", verifyAdmin, async (req, res, next) => {
-  try {
-    const item = await ContactMessage.findByIdAndUpdate(
-      req.params.id,
-      { $set: { status: req.body.status || "answered", adminReply: req.body.adminReply, repliedBy: req.admin.email, repliedAt: new Date() } },
-      { new: true }
-    );
-    if (!item) return res.status(404).json({ error: "Message not found." });
-    res.json({ message: item });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/institutions", verifyAdmin, async (req, res, next) => {
-  try {
-    const item = await Institution.create({
-      name: req.body.name,
-      type: req.body.type || "Other",
-      country: req.body.country,
-      website: req.body.website,
-      verifiedInstitution: Boolean(req.body.verifiedInstitution),
-    });
-    res.status(201).json({ institution: item });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.patch("/institutions/:id/verify", verifyAdmin, async (req, res, next) => {
-  try {
-    const item = await Institution.findByIdAndUpdate(
-      req.params.id,
-      { $set: { verifiedInstitution: req.body.verifiedInstitution ?? true } },
-      { new: true }
-    );
-    if (!item) return res.status(404).json({ error: "Institution not found." });
-    await AuditLog.create({
-      action: "institution_verified",
-      actor: req.admin.email,
-      actorWallet: req.admin.email,
-      actorRole: "admin",
-      targetType: "institution",
-      targetId: String(item._id),
-      details: { name: item.name, verifiedInstitution: item.verifiedInstitution },
-    });
-    res.json({ institution: item });
   } catch (err) {
     next(err);
   }

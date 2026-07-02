@@ -1,8 +1,10 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useWeb3 } from '../context/Web3Context.jsx';
+import { useNotifications } from '../context/NotificationContext.jsx';
+import NotificationCenter from './NotificationCenter.jsx';
 import {
-  Bell, Wallet, CheckCircle, Search, HelpCircle, Mail,
+  CheckCircle, Search, HelpCircle, Mail,
 } from 'lucide-react';
 
 function short(addr) {
@@ -29,7 +31,7 @@ function DnaLogo() {
 
 export default function Navbar() {
   const { isAuthenticated, role, email, username, logout } = useAuth();
-  const { walletAddress, ethBalance, isConnecting, connectWallet, disconnectWallet } = useWeb3();
+  const { disconnectWallet } = useWeb3();
 
   const signOut = () => {
     if (role === 'researcher') disconnectWallet();
@@ -126,18 +128,14 @@ export default function Navbar() {
               <CheckCircle size={12} />
               Sepolia Verified
             </span>
-            <Link to="/login" style={{ fontFamily: 'Manrope', fontWeight: 500, fontSize: 13, color: '#8db5a8', textDecoration: 'none' }} className="hidden sm:inline">
-              Admin
-            </Link>
-            <button
-              onClick={() => connectWallet(true)}
-              disabled={isConnecting}
+            <Link
+              to="/login"
               className="btn-wallet"
-              style={{ fontSize: 13, padding: '8px 16px' }}
+              style={{ fontSize: 13, padding: '8px 20px', textDecoration: 'none' }}
             >
-              <Wallet size={14} />
-              {isConnecting ? 'Connecting...' : 'Connect Wallet'}
-            </button>
+              Login
+            </Link>
+           
           </>
         ) : role === 'admin' ? (
           <>
@@ -147,34 +145,9 @@ export default function Navbar() {
           </>
         ) : (
           <>
-            <button className="relative" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#8db5a8', padding: 4 }}>
-              <Bell size={18} />
-              <span style={{ position: 'absolute', top: 0, right: 0, width: 14, height: 14, background: '#f4b942', borderRadius: '50%', fontSize: 9, fontWeight: 700, color: '#060d12', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>3</span>
-            </button>
+            <NotificationCenter />
             <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#8db5a8', padding: 4 }}><Mail size={18} /></button>
             <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#8db5a8', padding: 4 }}><HelpCircle size={18} /></button>
-            <span style={{
-              background: 'rgba(37,242,154,0.10)',
-              border: '1px solid rgba(37,242,154,0.25)',
-              color: '#25f29a',
-              borderRadius: 20,
-              padding: '4px 12px',
-              fontSize: 12,
-              fontFamily: 'Manrope',
-              fontWeight: 500,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-            }} className="hidden sm:flex">
-              <CheckCircle size={11} />
-              Sepolia
-            </span>
-            {walletAddress && (
-              <span className="hidden sm:inline" style={{ fontFamily: 'JetBrains Mono', fontSize: 12, color: '#38d9f2', background: 'rgba(56,217,242,0.06)', borderRadius: 6, padding: '4px 8px' }}>
-                {ethBalance || '0.00'} ETH
-              </span>
-            )}
-            <button onClick={signOut} className="btn-secondary" style={{ padding: '6px 14px', fontSize: 13 }}>Disconnect</button>
           </>
         )}
       </div>

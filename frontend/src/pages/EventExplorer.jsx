@@ -1,0 +1,9 @@
+import { useEffect, useState } from "react";
+import { PageHeader } from "../components/ui.jsx";
+const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+export default function EventExplorer() {
+  const [events, setEvents] = useState([]);
+  const [health, setHealth] = useState(null);
+  useEffect(() => { Promise.all([fetch(`${API}/api/registrations/events`).then((r) => r.json()), fetch(`${API}/api/health`).then((r) => r.json())]).then(([e, h]) => { setEvents(e.events || []); setHealth(h); }); }, []);
+  return <div className="mx-auto max-w-7xl space-y-8 p-6"><PageHeader eyebrow="Sepolia evidence" title="Smart Contract Event Explorer" description="Live EditRegistered events read directly from the deployed GeneChain contract." /><section className="surface p-5"><p className="text-sm text-slate-400">Network <strong className="text-white">Sepolia</strong> · Contract <span className="font-mono text-[#22d3ee]">{health?.contractAddress || "Loading..."}</span> · Events <strong className="text-white">{events.length}</strong></p></section><section className="surface overflow-x-auto p-6"><table className="w-full text-left text-sm"><thead className="text-slate-400"><tr><th className="p-3">Token</th><th>Author</th><th>License</th><th>Block</th><th>Transaction</th></tr></thead><tbody>{events.map((e) => <tr key={`${e.txHash}-${e.tokenId}`} className="border-t border-white/10"><td className="p-3 font-black text-white">#{e.tokenId}</td><td className="font-mono text-xs">{e.author}</td><td>{e.licenseType}</td><td>{e.blockNumber}</td><td><a className="text-[#00ff88]" href={`https://sepolia.etherscan.io/tx/${e.txHash}`} target="_blank" rel="noreferrer">{e.txHash?.slice(0, 12)}…</a></td></tr>)}</tbody></table>{!events.length && <p className="p-8 text-center text-slate-500">No contract events were returned for the configured scan range.</p>}</section></div>;
+}

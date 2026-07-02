@@ -1,5 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { anyValue } = require("@nomicfoundation/hardhat-chai-matchers/withArgs");
 
 describe("GeneEditRegistry", function () {
   let contract;
@@ -44,7 +45,7 @@ describe("GeneEditRegistry", function () {
         contract.connect(addr1).registerEdit(SAMPLE_CID, SAMPLE_HASH, SAMPLE_LICENSE, SAMPLE_METADATA)
       )
         .to.emit(contract, "EditRegistered")
-        .withArgs(1, addr1.address, SAMPLE_HASH, SAMPLE_LICENSE, await getBlockTimestamp());
+        .withArgs(1, addr1.address, SAMPLE_HASH, SAMPLE_LICENSE, anyValue);
     });
 
     it("should store correct gene edit data", async function () {

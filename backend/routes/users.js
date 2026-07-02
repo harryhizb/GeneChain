@@ -39,8 +39,8 @@ async function profilePayload(address) {
   const wallet = String(address || "").toLowerCase();
   const user = await User.findOne({ walletAddress: wallet }).populate("institutionId").lean();
   const [edits, certs, requested, granted] = await Promise.all([
-    GeneEdit.find({ authorWallet: wallet, status: { $in: ["approved", "flagged"] } }).sort({ createdAt: -1 }).lean(),
-    RegistrationLicense.find({ ownerWallet: wallet, status: "verified" }).sort({ verifiedAt: -1 }).lean(),
+    GeneEdit.find({ authorWallet: wallet, status: "registered" }).sort({ createdAt: -1 }).lean(),
+    RegistrationLicense.find({ ownerWallet: wallet, status: "registered" }).sort({ verifiedAt: -1 }).lean(),
     LicenseRequest.countDocuments({ requesterWallet: wallet }),
     LicenseRequest.countDocuments({ ownerWallet: wallet, status: "approved" }),
   ]);

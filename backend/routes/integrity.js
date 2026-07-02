@@ -2,6 +2,8 @@ const express = require("express");
 const GeneEdit = require("../models/GeneEdit");
 const RegistrationLicense = require("../models/RegistrationLicense");
 const AuditLog = require("../models/AuditLog");
+const { ethers } = require("ethers");
+const path = require("path");
 
 const router = express.Router();
 
@@ -50,6 +52,29 @@ router.get("/gene-edit/:id", async (req, res, next) => {
       blockNumber: edit.blockNumber,
       mintTimestamp: edit.submittedAt || edit.createdAt,
     };
+    if (edit.tokenId) {
+      try {
+        const network = process.env.NETWORK || "localhost";
+        const deployment = require(path.join(__dirname, `../../deployments/${network}.json`));
+        const rpcUrl = network === "localhost" ? "http://127.0.0.1:8545" : process.env.SEPOLIA_RPC_URL;
+        const provider = new ethers.JsonRpcProvider(rpcUrl);
+        const contract = new ethers.Contract(process.env.CONTRACT_ADDRESS || deployment.address, deployment.abi, provider);
+        const [details, owner, receipt] = await Promise.all([
+          contract.getEditDetails(edit.tokenId),
+          contract.ownerOf(edit.tokenId),
+          edit.transactionHash ? provider.getTransactionReceipt(edit.transactionHash) : null,
+        ]);
+        onChain.owner = owner;
+        onChain.sequenceHash = details.sequenceHash;
+        onChain.ipfsCID = details.ipfsCID;
+        onChain.metadataURI = `ipfs://${details.ipfsCID}`;
+        onChain.blockNumber = receipt?.blockNumber || null;
+        onChain.transactionVerified = Boolean(receipt?.status === 1);
+      } catch (error) {
+        onChain.unavailable = true;
+        onChain.error = error.message;
+      }
+    }
     const database = {
       mongoId: String(edit._id),
       certificateId: cert?.certificateNumber || String(cert?._id || ""),
@@ -70,6 +95,7 @@ router.get("/gene-edit/:id", async (req, res, next) => {
       { key: "ipfsCID", label: "IPFS CID", expected: database.ipfsCID || database.metadataCID, actual: cidFromUri(onChain.metadataURI) || onChain.ipfsCID, passed: same(database.ipfsCID || database.metadataCID, cidFromUri(onChain.metadataURI) || onChain.ipfsCID) },
       { key: "title", label: "IPFS title", expected: database.geneTitle, actual: ipfs.title || ipfs.name, passed: ipfs.unavailable ? null : same(database.geneTitle, ipfs.title || ipfs.name) },
       { key: "certificate", label: "Certificate reference", expected: String(edit._id), actual: String(cert?.geneEditId || ""), passed: cert ? same(edit._id, cert.geneEditId) : null },
+      { key: "transaction", label: "Transaction receipt", expected: "Successful receipt", actual: onChain.transactionVerified ? "Successful receipt" : "Unavailable", passed: onChain.unavailable ? null : onChain.transactionVerified },
     ];
     const verified = checks.every((check) => check.passed !== false);
     await AuditLog.create({

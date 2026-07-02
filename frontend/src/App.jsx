@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 // Contexts
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import { Web3Provider } from "./context/Web3Context.jsx";
+import { NotificationProvider } from "./context/NotificationContext.jsx";
 
 // Components
 import Navbar from "./components/Navbar.jsx";
@@ -34,6 +35,10 @@ import IntegrityInspectorPage from "./pages/IntegrityInspectorPage.jsx";
 import SimilarityReports from "./pages/SimilarityReports.jsx";
 import Researchers from "./pages/Researchers.jsx";
 import AdminContact from "./pages/AdminContact.jsx";
+import AdminMessages from "./pages/AdminMessages.jsx";
+import SecurityCenter from "./pages/SecurityCenter.jsx";
+import SystemHealth from "./pages/SystemHealth.jsx";
+import EventExplorer from "./pages/EventExplorer.jsx";
 
 function AppLayout() {
   const { isAuthenticated } = useAuth();
@@ -58,6 +63,8 @@ function AppLayout() {
             <Route path="/admin-contact" element={<AdminContact />} />
             <Route path="/institutions" element={<Institutions />} />
             <Route path="/institutions/:id" element={<InstitutionDetail />} />
+            <Route path="/security" element={<SecurityCenter />} />
+            <Route path="/events" element={<EventExplorer />} />
 
             {/* User Routes (MetaMask Auth) */}
             <Route path="/dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
@@ -73,7 +80,6 @@ function AppLayout() {
 
             {/* Admin Routes (JWT Auth) */}
             <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-            {/* Placeholders for admin sub-pages routing to dashboard for now */}
             <Route path="/admin/all-edits" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             <Route path="/admin/flagged" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             <Route path="/admin/stats" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
@@ -82,6 +88,9 @@ function AppLayout() {
             <Route path="/admin/certificate-verification" element={<AdminRoute><VerifyCertificate /></AdminRoute>} />
             <Route path="/admin/integrity-inspector" element={<AdminRoute><IntegrityInspectorPage /></AdminRoute>} />
             <Route path="/admin/license-agreements" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+            <Route path="/admin/messages" element={<AdminRoute><AdminMessages /></AdminRoute>} />
+            <Route path="/admin/system-health" element={<AdminRoute><SystemHealth /></AdminRoute>} />
+            <Route path="/admin/events" element={<AdminRoute><EventExplorer /></AdminRoute>} />
 
             {/* Catch All */}
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -97,16 +106,18 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Web3Provider>
-          <AppLayout />
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              style: { background: "#12121a", color: "#ffffff", border: "1px solid #1e1e2e" },
-              success: { iconTheme: { primary: "#00ff88", secondary: "#12121a" } },
-              error: { iconTheme: { primary: "#ef4444", secondary: "#12121a" } },
-              duration: 4000,
-            }}
-          />
+          <NotificationProvider>
+            <AppLayout />
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                style: { background: "#12121a", color: "#ffffff", border: "1px solid #1e1e2e" },
+                success: { iconTheme: { primary: "#00ff88", secondary: "#12121a" } },
+                error: { iconTheme: { primary: "#ef4444", secondary: "#12121a" } },
+                duration: 4000,
+              }}
+            />
+          </NotificationProvider>
         </Web3Provider>
       </AuthProvider>
     </BrowserRouter>

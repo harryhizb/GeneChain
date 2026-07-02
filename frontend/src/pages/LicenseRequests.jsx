@@ -12,7 +12,7 @@ const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
 const FILTERS = ["All", "Pending", "Approved", "Rejected", "Verified"];
 
 export default function LicenseRequests() {
-  const { getAuthHeader, walletAddress } = useAuth();
+  const { getAuthHeader, walletAddress, authProvider } = useAuth();
   const [tab, setTab] = useState("incoming");
   const [incoming, setIncoming] = useState([]);
   const [outgoing, setOutgoing] = useState([]);
@@ -61,8 +61,17 @@ export default function LicenseRequests() {
     const request = item.license;
     setLoadingId(request._id);
     try {
-      toast.loading("Confirm approval in MetaMask...", { id: "license-action" });
-      const { txHash } = await approveLicense(request.tokenId, request.requesterWallet);
+      let txHash;
+      if (authProvider === "google") {
+        toast.loading("DID verified. Relayer is submitting approval...", { id: "license-action" });
+        const relayRes = await fetch(`${API}/api/relayer/license/${request._id}/approve`, { method: "POST", headers: getAuthHeader() });
+        const relayData = await relayRes.json();
+        if (!relayRes.ok) throw new Error(relayData.error || "Relayer approval failed.");
+        txHash = relayData.transactionHash;
+      } else {
+        toast.loading("Confirm approval in MetaMask...", { id: "license-action" });
+        ({ txHash } = await approveLicense(request.tokenId, request.requesterWallet));
+      }
       const res = await fetch(`${API}/api/licenses/${request._id}/approve`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...getAuthHeader() },
@@ -85,12 +94,16 @@ export default function LicenseRequests() {
     if (!request || !rejectReason.trim()) return;
     setLoadingId(request._id);
     try {
-      let txHash = "";
-      try {
+      let txHash;
+      if (authProvider === "google") {
+        toast.loading("DID verified. Relayer is submitting rejection...", { id: "license-action" });
+        const relayRes = await fetch(`${API}/api/relayer/license/${request._id}/reject`, { method: "POST", headers: getAuthHeader() });
+        const relayData = await relayRes.json();
+        if (!relayRes.ok) throw new Error(relayData.error || "Relayer rejection failed.");
+        txHash = relayData.transactionHash;
+      } else {
         toast.loading("Confirm rejection in MetaMask...", { id: "license-action" });
         txHash = (await rejectLicense(request.tokenId, request.requesterWallet)).txHash;
-      } catch {
-        toast.loading("Saving rejection reason...", { id: "license-action" });
       }
       const res = await fetch(`${API}/api/licenses/${request._id}/reject`, {
         method: "PATCH",

@@ -21,7 +21,7 @@ const registrationLicenseSchema = new mongoose.Schema({
   customLicenseText: { type: String },
   status: {
     type: String,
-    enum: ["draft", "pending_verification", "verified", "rejected", "flagged"],
+    enum: ["draft", "registered", "inactive"],
     default: "draft",
   },
   verificationNote: { type: String },

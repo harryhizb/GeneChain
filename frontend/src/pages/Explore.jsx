@@ -4,18 +4,16 @@ import { DemoLabel, EmptyState, FilterBar, PageHeader, StatCard } from "../compo
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
 const LICENSES = ["All", "CC-BY", "CC-BY-NC", "CC0", "MIT", "All-Rights-Reserved", "Custom"];
-const STATUSES = ["reviewed", "approved", "rejected", "flagged"];
 const DEMO = [
-  { _id: "registry-demo-1", tokenId: 201, title: "Synthetic CRISPR Insert Registry Record", organism: "E. coli", targetLoci: "galK", licenseType: "CC-BY", status: "approved", authorWallet: "0x3f4dD345D29b501d98F4d5e1E833a6ac60f7CE32", ipfsCID: "bafkreipublicregistrypreview001", similarityScore: 12, demo: true },
-  { _id: "registry-demo-2", tokenId: 209, title: "Yeast Prime Edit Proof Asset", organism: "S. cerevisiae", targetLoci: "URA3", licenseType: "MIT", status: "verified", authorWallet: "0x7F1cE7309a370A5cE7e1d95B87664F407E9911bd", ipfsCID: "bafkreipublicregistrypreview002", similarityScore: 24, demo: true },
-  { _id: "registry-demo-3", tokenId: 218, title: "Rejected High-Similarity Demonstration", organism: "Other", targetLoci: "demo", licenseType: "Custom", status: "rejected", authorWallet: "0x11B2c315f1D29f0618E84E6DB5dC95a90f29a443", ipfsCID: "bafkreipublicregistrypreview003", similarityScore: 91, demo: true },
+  { _id: "registry-demo-1", tokenId: 201, title: "Synthetic CRISPR Insert Registry Record", organism: "E. coli", targetLoci: "galK", licenseType: "CC-BY", status: "registered", authorWallet: "0x3f4dD345D29b501d98F4d5e1E833a6ac60f7CE32", ipfsCID: "bafkreipublicregistrypreview001", similarityScore: 12, demo: true },
+  { _id: "registry-demo-2", tokenId: 209, title: "Yeast Prime Edit Proof Asset", organism: "S. cerevisiae", targetLoci: "URA3", licenseType: "MIT", status: "registered", authorWallet: "0x7F1cE7309a370A5cE7e1d95B87664F407E9911bd", ipfsCID: "bafkreipublicregistrypreview002", similarityScore: 24, demo: true },
+  { _id: "registry-demo-3", tokenId: 218, title: "High-Similarity Advisory Demonstration", organism: "Other", targetLoci: "demo", licenseType: "Custom", status: "registered", authorWallet: "0x11B2c315f1D29f0618E84E6DB5dC95a90f29a443", ipfsCID: "bafkreipublicregistrypreview003", similarityScore: 91, demo: true },
 ];
 
 export default function Explore() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [license, setLicense] = useState("All");
-  const [status, setStatus] = useState("reviewed");
   const [organism, setOrganism] = useState("All");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
@@ -23,13 +21,12 @@ export default function Explore() {
   const [loading, setLoading] = useState(true);
 
   const qs = useMemo(() => new URLSearchParams({
-    status,
     page,
     limit: 12,
     sort,
     ...(license !== "All" ? { license } : {}),
     ...(search ? { search } : {}),
-  }), [page, sort, license, search, status]);
+  }), [page, sort, license, search]);
 
   useEffect(() => {
     setLoading(true);
@@ -49,21 +46,18 @@ export default function Explore() {
       <PageHeader
         eyebrow="Public Registry"
         title="Public Gene Edit Registry"
-        description="Search reviewed gene-editing assets with on-chain provenance, encrypted IPFS payloads, and licensing metadata."
+        description="Search registered gene-editing assets with on-chain provenance, encrypted IPFS payloads, and licensing metadata."
       />
 
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Registry Records" value={items.length || 12} detail="Reviewed public records" tone="green" demo={demo} />
-        <StatCard label="Approved" value={items.filter((x) => x.status === "approved").length || 8} detail="Certificate verified" tone="cyan" demo={demo} />
-        <StatCard label="Rejected" value={items.filter((x) => x.status === "rejected").length || 3} detail="Visible audit outcomes" tone="red" demo={demo} />
+        <StatCard label="Registry Records" value={items.length || 12} detail="Safe public records" tone="green" demo={demo} />
+        <StatCard label="Registered" value={items.filter((x) => x.status === "registered").length || 8} detail="On-chain certificates" tone="cyan" demo={demo} />
+        <StatCard label="Similarity warnings" value={items.filter((x) => x.similarityScore >= 70).length || 3} detail="Advisory only" tone="amber" demo={demo} />
         <StatCard label="Licenses" value={new Set(items.map((x) => x.licenseType)).size || 4} detail="License templates" tone="purple" demo={demo} />
       </div>
 
       <FilterBar>
         <input value={search} onChange={(e) => { setPage(1); setSearch(e.target.value); }} placeholder="Search title, organism, author, keywords..." className="premium-input min-w-0 flex-1" />
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="premium-input">
-          {STATUSES.map((s) => <option key={s} value={s}>{s === "reviewed" ? "All Reviewed" : s}</option>)}
-        </select>
         <select value={license} onChange={(e) => { setLicense(e.target.value); setPage(1); }} className="premium-input">
           {LICENSES.map((l) => <option key={l}>{l}</option>)}
         </select>

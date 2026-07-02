@@ -213,6 +213,19 @@ export async function getPendingRequests(tokenId) {
   } catch (err) { throw err; }
 }
 
+export async function findLicenseRequestTransaction(tokenId, requester, purpose) {
+  try {
+    const contract = await getReadContract();
+    const provider = await getProvider();
+    const latest = await provider.getBlockNumber();
+    const events = await contract.queryFilter(contract.filters.LicenseRequested(tokenId, requester), Math.max(0, latest - 50000), "latest");
+    const match = [...events].reverse().find((event) => !purpose || event.args?.[2] === purpose);
+    return match?.transactionHash || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getAllLicenseRequests(tokenId) {
   try {
     const contract = await getReadContract();
@@ -230,6 +243,13 @@ export async function isLicensed(tokenId, address) {
   try {
     const contract = await getReadContract();
     return await contract.isLicensed(tokenId, address);
+  } catch (err) { throw err; }
+}
+
+export async function hashExists(sequenceHash) {
+  try {
+    const contract = await getReadContract();
+    return await contract.hashExists(sequenceHash);
   } catch (err) { throw err; }
 }
 

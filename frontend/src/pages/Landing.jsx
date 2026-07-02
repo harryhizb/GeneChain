@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useWeb3 } from "../context/Web3Context.jsx";
-import { DemoLabel, NetworkBadge } from "../components/ui.jsx";
+import { DemoLabel } from "../components/ui.jsx";
 import {
   ArrowRight,
   Brain,
@@ -61,7 +61,7 @@ const DEMO_EDITS = [
   },
 ];
 
-const LOGO_RAIL = [
+const HERO_LOGOS = [
   "Aster Bio IP",
   "CRISPR Collective",
   "NeoGen Labs",
@@ -132,13 +132,6 @@ const FEATURES = [
   [Link2, "Audit Logs", "Preserve an operational trail across registration, review, access, and license state changes."],
 ];
 
-const PREVIEW_ROWS = [
-  ["Token", "#108", "green"],
-  ["Sequence hash", "0x91b4...a7c2", "cyan"],
-  ["Reviewer", "Approved", "green"],
-  ["Similarity", "7% low risk", "purple"],
-];
-
 function short(value, head = 6, tail = 4) {
   if (!value) return "Pending";
   return value.length > head + tail + 3 ? `${value.slice(0, head)}...${value.slice(-tail)}` : value;
@@ -167,14 +160,15 @@ function MetricCard({ icon: Icon, value, label, detail, tone = "green" }) {
   );
 }
 
-function LogoRail() {
-  const logos = [...LOGO_RAIL, ...LOGO_RAIL];
+function HeroLogoRail() {
+  const logos = [...HERO_LOGOS, ...HERO_LOGOS];
+
   return (
-    <div className="landing-logo-rail" aria-label="Designed for research ecosystems">
-      <div className="landing-logo-track">
+    <div className="gc-hero-logo-rail" aria-label="Designed for biotech and research ecosystems">
+      <div className="gc-hero-logo-track">
         {logos.map((logo, index) => (
-          <div className="landing-logo-pill" key={`${logo}-${index}`}>
-            <span className="landing-logo-mark">GC</span>
+          <div className="gc-hero-logo-pill" key={`${logo}-${index}`}>
+            <span>GC</span>
             {logo}
           </div>
         ))}
@@ -184,66 +178,101 @@ function LogoRail() {
 }
 
 function HeroVisual() {
-  const helixDots = Array.from({ length: 18 });
+  const sequence = "ACCGTAAGCTTGACCGTAGGCTAACCGTAAGCTTGACCGTAGGCTA";
+
   return (
-    <div className="gene-hero-visual" aria-hidden="true">
-      <div className="gene-orbit orbit-one" />
-      <div className="gene-orbit orbit-two" />
-      <div className="gene-orbit orbit-three" />
-
-      <div className="gene-helix-3d">
-        <div className="helix-spine" />
-        {helixDots.map((_, index) => {
-          const top = 7 + index * 5;
-          const x1 = 48 + Math.sin(index * 0.88) * 30;
-          const x2 = 48 + Math.sin(index * 0.88 + Math.PI) * 30;
-          const delay = `${index * 0.08}s`;
-          return (
-            <div className="helix-rung" style={{ top: `${top}%`, animationDelay: delay }} key={index}>
-              <span style={{ left: `${x1}%` }} />
-              <i style={{ left: `${Math.min(x1, x2)}%`, width: `${Math.abs(x2 - x1)}%` }} />
-              <b style={{ left: `${x2}%` }} />
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="gene-proof-card proof-main">
-        <div className="proof-card-topline">
-          <span>GENECHAIN CERTIFICATE</span>
-          <em>Verified</em>
+    <div className="gc-visual-stage" aria-hidden="true">
+      <div className="gc-proof-panel">
+        <div className="gc-proof-header">
+          <span><Dna size={16} /> GeneChain Proof</span>
+          <em>Live</em>
         </div>
-        <h3>Precision edit provenance record</h3>
-        <div className="proof-grid">
-          {PREVIEW_ROWS.map(([label, value, tone]) => (
-            <div key={label}>
-              <small>{label}</small>
-              <strong className={`tone-${tone}`}>{value}</strong>
-            </div>
+
+        <svg className="gc-dna-svg" viewBox="0 0 260 520" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="gcHelixA" x1="0" x2="1">
+              <stop offset="0%" stopColor="#25f29a" />
+              <stop offset="45%" stopColor="#38d9f2" />
+              <stop offset="100%" stopColor="#9b8cff" />
+            </linearGradient>
+            <linearGradient id="gcHelixB" x1="0" x2="1">
+              <stop offset="0%" stopColor="#9b8cff" />
+              <stop offset="50%" stopColor="#38d9f2" />
+              <stop offset="100%" stopColor="#25f29a" />
+            </linearGradient>
+            <filter id="gcGlow">
+              <feGaussianBlur stdDeviation="4" result="coloredBlur" />
+              <feMerge>
+                <feMergeNode in="coloredBlur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <path
+            className="gc-dna-strand strand-a"
+            d="M130 20 C40 70 40 130 130 180 C220 230 220 290 130 340 C40 390 40 450 130 500"
+            fill="none"
+            stroke="url(#gcHelixA)"
+            strokeWidth="7"
+            strokeLinecap="round"
+            filter="url(#gcGlow)"
+          />
+          <path
+            className="gc-dna-strand strand-b"
+            d="M130 20 C220 70 220 130 130 180 C40 230 40 290 130 340 C220 390 220 450 130 500"
+            fill="none"
+            stroke="url(#gcHelixB)"
+            strokeWidth="7"
+            strokeLinecap="round"
+            filter="url(#gcGlow)"
+          />
+
+          {[35, 72, 110, 148, 186, 224, 262, 300, 338, 376, 414, 452, 490].map((y, index) => (
+            <line
+              key={y}
+              className="gc-dna-rung"
+              x1={index % 2 === 0 ? 82 : 178}
+              y1={y}
+              x2={index % 2 === 0 ? 178 : 82}
+              y2={y}
+              stroke="rgba(237,255,248,0.34)"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          ))}
+
+          {[35, 72, 110, 148, 186, 224, 262, 300, 338, 376, 414, 452, 490].map((y, index) => (
+            <circle
+              key={`dot-${y}`}
+              className="gc-dna-dot"
+              cx={index % 2 === 0 ? 82 : 178}
+              cy={y}
+              r="5"
+              fill={index % 3 === 0 ? "#25f29a" : index % 3 === 1 ? "#38d9f2" : "#9b8cff"}
+            />
+          ))}
+        </svg>
+
+        <div className="gc-proof-grid">
+          <div><small>Encrypted</small><strong>AES-256</strong></div>
+          <div><small>Certificate</small><strong>ERC-721</strong></div>
+          <div><small>IPFS CID</small><strong>bafkre...e91c</strong></div>
+          <div><small>Similarity</small><strong>7% low risk</strong></div>
+        </div>
+
+        <div className="gc-proof-footer">
+          <span>0x8d54...c3f7</span>
+          <strong>Smart Contract Verified</strong>
+        </div>
+
+        <div className="gc-sequence-track" aria-label="Sequence preview">
+          {[...sequence, ...sequence].map((base, index) => (
+            <b key={`${base}-${index}`} className={`base-${base}`}>
+              {base}
+            </b>
           ))}
         </div>
-        <div className="proof-hash-row">
-          <span />
-          <code>ipfs://bafkre...e91c</code>
-        </div>
-      </div>
-
-      <div className="gene-mini-card mini-token">
-        <span>NFT PROOF</span>
-        <strong>ERC-721</strong>
-        <small>Owner 0x7bA9...9F2c</small>
-      </div>
-
-      <div className="gene-mini-card mini-scan">
-        <span>SIMILARITY</span>
-        <strong>0.37%</strong>
-        <small>Low overlap detected</small>
-      </div>
-
-      <div className="gene-mini-card mini-license">
-        <span>LICENSE</span>
-        <strong>Pending request</strong>
-        <small>Research use, 12 months</small>
       </div>
     </div>
   );
@@ -424,42 +453,71 @@ export default function Landing() {
 
   return (
     <main className="landing-premium">
-      <section className="landing-hero-section">
-        <div className="landing-bg-grid" />
-        <div className="landing-aurora landing-aurora-a" />
-        <div className="landing-aurora landing-aurora-b" />
-        <div className="landing-hero-inner">
-          <div className="landing-hero-copy">
-            <div className="landing-badge-row">
-              <NetworkBadge label="Sepolia provenance layer" />
-              <span className="landing-hero-badge"><Dna size={14} /> Genomic IP registry</span>
+      <section className="genechain-hero">
+        <div className="gc-hero-noise" />
+        <div className="gc-hero-aurora gc-aurora-one" />
+        <div className="gc-hero-aurora gc-aurora-two" />
+
+        <div className="gc-hero-grid">
+          <div className="gc-hero-copy">
+            <div className="gc-hero-badge">
+              <Shield size={16} />
+              <span>Decentralized Gene Edit Protection</span>
+              <i />
             </div>
+
             <h1>
-              Protect gene edit IP with <span>blockchain-grade provenance.</span>
+              Protect <span>Gene Edits.</span>
+              <br />
+              Prove <span>Ownership.</span>
             </h1>
+
             <p>
-              GeneChain turns sensitive sequence submissions into encrypted IPFS payloads, NFT-backed ownership proof, reviewer certificates, similarity intelligence, and structured licensing workflows.
+              Secure encrypted gene-edit sequences on IPFS, mint blockchain-based ownership certificates,
+              and manage transparent licensing through smart contracts.
             </p>
-            <div className="landing-cta-row">
-              <button onClick={() => connectWallet(true)} disabled={isConnecting} className="landing-primary-cta">
-                {isConnecting ? "Connecting wallet" : "Start registration"}
-                <ArrowRight size={17} />
+
+            <div className="gc-hero-actions">
+              <button onClick={() => connectWallet(true)} disabled={isConnecting} className="gc-primary-cta">
+                <Dna size={18} />
+                {isConnecting ? "Connecting Wallet" : "Register Gene Edit"}
+                <ArrowRight size={18} />
               </button>
-              <Link to="/explore" className="landing-secondary-cta">Explore registry</Link>
-              <Link to="/verify" className="landing-ghost-cta">Verify proof</Link>
+
+              <Link to="/explore" className="gc-secondary-cta">
+                Explore Registry
+                <ArrowRight size={17} />
+              </Link>
             </div>
-            <div className="landing-hero-signals" aria-label="Platform capabilities">
-              {['ERC-721 proof', 'AES-256 encryption', 'IPFS metadata', 'Reviewer certificates'].map((item) => (
-                <span key={item}>{item}</span>
-              ))}
+
+            <div className="gc-hero-metrics">
+              <div>
+                <strong>256+</strong>
+                <span>Gene Edits Registered</span>
+              </div>
+              <div>
+                <strong>89+</strong>
+                <span>Active Researchers</span>
+              </div>
+              <div>
+                <strong>12.4K+</strong>
+                <span>On-Chain Certificates</span>
+              </div>
+            </div>
+
+            <div className="gc-tech-row">
+              <span>IPFS</span>
+              <span>ERC-721</span>
+              <span>AES-256</span>
+              <span>K-mer</span>
+              <span>MetaMask</span>
             </div>
           </div>
+
           <HeroVisual />
         </div>
-        <div className="landing-logo-block">
-          <p>Designed for research ecosystems, biotech teams, IP owners, and institutional reviewers</p>
-          <LogoRail />
-        </div>
+
+        <HeroLogoRail />
       </section>
 
       <section className="landing-metrics-section">

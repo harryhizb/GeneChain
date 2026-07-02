@@ -8,7 +8,7 @@ import { EmptyState, FilterBar, HashDisplay, PageHeader, Timeline } from "../com
 import { useAuth } from "../context/AuthContext.jsx";
 
 const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
-const STATUS_FILTERS = ["all", "draft", "pending_review", "approved", "rejected", "flagged"];
+const STATUS_FILTERS = ["all", "draft", "registered", "duplicate_blocked", "inactive"];
 
 export default function MyEdits() {
   const { getAuthHeader } = useAuth();
@@ -30,7 +30,7 @@ export default function MyEdits() {
     const res = await fetch(`${API}/api/gene-edits/${id}/submit`, { method: "PATCH", headers: getAuthHeader() });
     const data = await res.json();
     if (!res.ok) return toast.error(data.error || "Submit failed");
-    toast.success("Submitted for admin review.");
+    toast.success("Registration completed.");
     load();
   }
 
@@ -49,13 +49,12 @@ export default function MyEdits() {
       edit.ipfsCID && { title: "Encrypted IPFS payload stored", description: "Sequence encrypted and pinned to IPFS.", hash: edit.ipfsCID },
       edit.transactionHash && { title: "NFT minted on Sepolia", description: `Token #${edit.tokenId} created from researcher wallet.`, hash: edit.transactionHash },
       edit.submittedAt && { title: "Submitted for review", description: "Admin verification workflow started.", time: new Date(edit.submittedAt).toLocaleString() },
-      edit.reviewedAt && { title: edit.status === "approved" ? "Certificate verified" : "Admin decision recorded", description: edit.adminReviewNote || `Status changed to ${edit.status}.`, time: new Date(edit.reviewedAt).toLocaleString() },
     ].filter(Boolean);
   }
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-6">
-      <PageHeader eyebrow="Research assets" title="My Gene Edits" description="Track drafts, minted NFTs, admin verification, rejection reasons, and certificate status." actions={<Link to="/register" className="premium-button">New Registration</Link>} />
+      <PageHeader eyebrow="Research assets" title="My Gene Edits" description="Track drafts, registered NFTs, inactive records, and certificate status." actions={<Link to="/register" className="premium-button">New Registration</Link>} />
 
       <FilterBar>
         <div className="flex flex-1 flex-wrap gap-2">
@@ -75,8 +74,6 @@ export default function MyEdits() {
               <div key={edit._id} className="space-y-3">
                 <button onClick={() => setDetail(edit)} className="w-full text-left"><NFTCard {...edit} showActions={false} /></button>
                 {edit.status === "draft" && <div className="grid grid-cols-2 gap-2"><Link to={`/register?id=${edit._id}`} className="ghost-button px-3 py-2 text-center text-sm">Edit</Link><button onClick={() => submit(edit._id)} className="premium-button px-3 py-2 text-sm">Submit</button><button onClick={() => remove(edit._id)} className="col-span-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm font-bold text-red-200">Delete</button></div>}
-                {edit.status === "pending_review" && <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">Admin verification pending</div>}
-                {edit.status === "rejected" && <div className="rounded-2xl border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-100">{edit.adminReviewNote || "Rejected by admin."}</div>}
               </div>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { requestLicense as requestLicenseTx } from "../utils/contract.js";
+import { findLicenseRequestTransaction, requestLicense as requestLicenseTx } from "../utils/contract.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import StatusBadge from "./StatusBadge.jsx";
 import Modal from "./Modal.jsx";
@@ -68,8 +68,18 @@ export default function NFTCard(props) {
     if (!nextPurpose.trim()) return toast.error("Please enter a license purpose.");
     setLoading(true);
     try {
-      toast.loading("Confirm in MetaMask...", { id: "license" });
-      const { txHash } = await requestLicenseTx(tokenId, nextPurpose);
+      const recoveryKey = `genechain:license-request:${walletAddress?.toLowerCase()}:${tokenId}`;
+      let pending = null;
+      try { pending = JSON.parse(localStorage.getItem(recoveryKey)); } catch { /* ignore invalid recovery state */ }
+      let txHash = pending?.transactionHash;
+      if (!txHash) txHash = await findLicenseRequestTransaction(tokenId, walletAddress, nextPurpose);
+      if (!txHash) {
+        toast.loading("Confirm in MetaMask...", { id: "license" });
+        ({ txHash } = await requestLicenseTx(tokenId, nextPurpose));
+        localStorage.setItem(recoveryKey, JSON.stringify({ transactionHash: txHash, purpose: nextPurpose, agreement }));
+      } else {
+        toast.loading("Recovering your confirmed blockchain request...", { id: "license" });
+      }
       toast.loading(`Transaction submitted: ${short(txHash)}`, { id: "license" });
       const res = await fetch(`${API}/api/licenses/request`, {
         method: "POST",
@@ -78,6 +88,7 @@ export default function NFTCard(props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "License request failed");
+      localStorage.removeItem(recoveryKey);
       toast.success("License request sent.", { id: "license" });
       setModal(false);
       onChanged?.();

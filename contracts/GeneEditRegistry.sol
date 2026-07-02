@@ -70,6 +70,31 @@ contract GeneEditRegistry is ERC721, Ownable {
         string calldata licenseType,
         string calldata metadata
     ) external returns (uint256) {
+        return _registerEditFor(msg.sender, ipfsCID, seqHash, licenseType, metadata);
+    }
+
+    /**
+     * @notice Academic prototype relayer mint. The contract owner submits gas,
+     * while NFT ownership and authorship are assigned to the DID-linked wallet.
+     */
+    function mintGeneEditFor(
+        address recipient,
+        string calldata ipfsCID,
+        bytes32 seqHash,
+        string calldata licenseType,
+        string calldata metadata
+    ) external onlyOwner returns (uint256) {
+        require(recipient != address(0), "Recipient cannot be zero address");
+        return _registerEditFor(recipient, ipfsCID, seqHash, licenseType, metadata);
+    }
+
+    function _registerEditFor(
+        address recipient,
+        string calldata ipfsCID,
+        bytes32 seqHash,
+        string calldata licenseType,
+        string calldata metadata
+    ) internal returns (uint256) {
         require(!hashExists[seqHash], "Duplicate sequence: hash already registered");
         require(bytes(ipfsCID).length > 0, "IPFS CID cannot be empty");
         require(bytes(licenseType).length > 0, "License type cannot be empty");
@@ -77,7 +102,7 @@ contract GeneEditRegistry is ERC721, Ownable {
         _tokenIdCounter += 1;
         uint256 newTokenId = _tokenIdCounter;
 
-        _safeMint(msg.sender, newTokenId);
+        _safeMint(recipient, newTokenId);
 
         _geneEdits[newTokenId] = GeneEdit({
             ipfsCID: ipfsCID,
@@ -85,15 +110,15 @@ contract GeneEditRegistry is ERC721, Ownable {
             licenseType: licenseType,
             metadata: metadata,
             timestamp: block.timestamp,
-            author: msg.sender,
+            author: recipient,
             isActive: true
         });
 
         hashExists[seqHash] = true;
-        _userTokenIds[msg.sender].push(newTokenId);
+        _userTokenIds[recipient].push(newTokenId);
         _allTokenIds.push(newTokenId);
 
-        emit EditRegistered(newTokenId, msg.sender, seqHash, licenseType, block.timestamp);
+        emit EditRegistered(newTokenId, recipient, seqHash, licenseType, block.timestamp);
 
         return newTokenId;
     }
@@ -122,7 +147,15 @@ contract GeneEditRegistry is ERC721, Ownable {
      */
     function approveLicense(uint256 tokenId, address requester) external {
         require(ownerOf(tokenId) == msg.sender, "Only token owner can approve licenses");
+        _approveLicense(tokenId, requester);
+    }
 
+    function approveLicenseFor(address tokenOwner, uint256 tokenId, address requester) external onlyOwner {
+        require(ownerOf(tokenId) == tokenOwner, "DID wallet is not token owner");
+        _approveLicense(tokenId, requester);
+    }
+
+    function _approveLicense(uint256 tokenId, address requester) internal {
         bool found = false;
         LicenseRequest[] storage requests = _licenseRequests[tokenId];
         for (uint256 i = 0; i < requests.length; i++) {
@@ -155,7 +188,15 @@ contract GeneEditRegistry is ERC721, Ownable {
      */
     function rejectLicense(uint256 tokenId, address requester) external {
         require(ownerOf(tokenId) == msg.sender, "Only token owner can reject licenses");
+        _rejectLicense(tokenId, requester);
+    }
 
+    function rejectLicenseFor(address tokenOwner, uint256 tokenId, address requester) external onlyOwner {
+        require(ownerOf(tokenId) == tokenOwner, "DID wallet is not token owner");
+        _rejectLicense(tokenId, requester);
+    }
+
+    function _rejectLicense(uint256 tokenId, address requester) internal {
         bool found = false;
         LicenseRequest[] storage requests = _licenseRequests[tokenId];
         for (uint256 i = 0; i < requests.length; i++) {

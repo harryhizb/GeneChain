@@ -2,6 +2,7 @@ const express = require("express");
 const Admin = require("../models/Admin");
 const ContactMessage = require("../models/ContactMessage");
 const AuditLog = require("../models/AuditLog");
+const { verifyAdmin } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -57,6 +58,73 @@ router.post("/contact", async (req, res, next) => {
     });
     await AuditLog.create({ action: "personal_admin_contact_requested", actor: req.body.senderWallet || req.body.senderEmail || "public", actorRole: "public", targetType: "contactMessage", targetId: String(item._id), details: { subject: item.subject } }).catch(() => {});
     res.status(201).json({ message: "Admin contact request submitted.", contactMessage: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/history", async (req, res, next) => {
+  try {
+    const wallet = req.query.wallet;
+    if (!wallet) return res.json({ items: [] });
+    const items = await ContactMessage.find({ senderWallet: wallet }).sort({ createdAt: 1 }).lean();
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Admin endpoints for messages
+router.get("/messages", verifyAdmin, async (req, res, next) => {
+  try {
+    const items = await ContactMessage.find().sort({ createdAt: -1 }).limit(100).lean();
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/messages/:id/reply", verifyAdmin, async (req, res, next) => {
+  try {
+    const item = await ContactMessage.findByIdAndUpdate(
+      req.params.id,
+      {
+        $set: {
+          adminReply: req.body.reply,
+          repliedBy: req.admin.email,
+          repliedAt: new Date(),
+          status: "answered",
+          hasReply: true,
+        },
+      },
+      { new: true }
+    );
+    if (!item) return res.status(404).json({ error: "Message not found" });
+    res.json({ message: "Reply sent", contactMessage: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch("/messages/:id/read", verifyAdmin, async (req, res, next) => {
+  try {
+    const item = await ContactMessage.findByIdAndUpdate(
+      req.params.id,
+      { $set: { isRead: true } },
+      { new: true }
+    );
+    if (!item) return res.status(404).json({ error: "Message not found" });
+    res.json({ message: "Marked as read", contactMessage: item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete("/messages/:id", verifyAdmin, async (req, res, next) => {
+  try {
+    const item = await ContactMessage.findByIdAndDelete(req.params.id);
+    if (!item) return res.status(404).json({ error: "Message not found" });
+    res.json({ message: "Message deleted" });
   } catch (err) {
     next(err);
   }

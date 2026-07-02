@@ -12,6 +12,8 @@ const geneEditSchema = new mongoose.Schema({
   contractAddress: { type: String },
   authorWallet: { type: String, required: true, lowercase: true, trim: true },
   authorUsername: { type: String },
+  ownerDid: { type: String },
+  transactionMode: { type: String, enum: ["metamask_direct", "did_assisted"], default: "metamask_direct" },
   title: { type: String, required: true, trim: true },
   description: { type: String },
   organism: { type: String },
@@ -27,10 +29,10 @@ const geneEditSchema = new mongoose.Schema({
   isPrivate: { type: Boolean, default: false },
   ipfsCID: { type: String },
   metadataCID: { type: String },
-  sequenceHash: { type: String },
+  sequenceHash: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
   status: {
     type: String,
-    enum: ["draft", "pending_review", "approved", "rejected", "flagged"],
+    enum: ["draft", "registered", "duplicate_blocked", "inactive"],
     default: "draft",
   },
   adminReviewNote: { type: String },
@@ -47,6 +49,7 @@ const geneEditSchema = new mongoose.Schema({
 });
 
 geneEditSchema.index({ title: "text", description: "text", organism: "text", authorUsername: "text", keywords: "text" });
+geneEditSchema.index({ sequenceHash: 1 }, { unique: true, sparse: true });
 geneEditSchema.pre("save", function updateTimestamp(next) {
   this.updatedAt = new Date();
   next();

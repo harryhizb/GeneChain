@@ -62,6 +62,7 @@ function parseFasta(content) {
 /**
  * Load contract and get all edits with their sequence previews
  * Uses metadata.sequencePreview stored on-chain for similarity comparison
+ * Falls back to database if blockchain is unavailable
  */
 async function getAllEditsWithSequences() {
   const now = Date.now();
@@ -69,51 +70,81 @@ async function getAllEditsWithSequences() {
     return Array.from(sequenceCache.values());
   }
 
-  const network = process.env.NETWORK || "localhost";
-  const deployPath = path.join(__dirname, `../../deployments/${network}.json`);
-
-  let deployment;
+  // Try blockchain first
   try {
-    deployment = require(deployPath);
-    // Clear module cache so changes to the file are picked up
-    delete require.cache[require.resolve(deployPath)];
-  } catch {
-    throw new Error(`Deployment file not found for network '${network}'. Run npm run deploy:local first.`);
-  }
+    const network = process.env.NETWORK || "localhost";
+    const deployPath = path.join(__dirname, `../../deployments/${network}.json`);
 
-  const { ethers } = require("ethers");
-  const rpcUrl = network === "localhost" ? "http://127.0.0.1:8545" : (process.env.SEPOLIA_RPC_URL || "");
-  const provider = new ethers.JsonRpcProvider(rpcUrl);
-  const contract = new ethers.Contract(deployment.address, deployment.abi, provider);
-
-  const tokenIds = await contract.getAllTokenIds();
-  const edits = [];
-
-  for (const id of tokenIds) {
+    let deployment;
     try {
-      const details = await contract.getEditDetails(id);
-      let metadata = {};
-      try { metadata = JSON.parse(details.metadata); } catch { metadata = {}; }
-
-      const entry = {
-        tokenId: id.toString(),
-        title: metadata.title || `Token #${id}`,
-        author: details.author,
-        licenseType: details.licenseType,
-        isActive: details.isActive,
-        ipfsCID: details.ipfsCID,
-        timestamp: Number(details.timestamp),
-        sequence: metadata.sequencePreview || "",
-      };
-      sequenceCache.set(id.toString(), entry);
-      edits.push(entry);
-    } catch (err) {
-      console.warn(`Failed to fetch token ${id}:`, err.message);
+      deployment = require(deployPath);
+      // Clear module cache so changes to the file are picked up
+      delete require.cache[require.resolve(deployPath)];
+    } catch {
+      console.warn(`[similarity] Deployment file not found for network '${network}', falling back to database`);
+      return getAllEditsFromDatabase();
     }
-  }
 
-  lastCacheTime = now;
-  return edits;
+    const { ethers } = require("ethers");
+    const rpcUrl = network === "localhost" ? "http://127.0.0.1:8545" : (process.env.SEPOLIA_RPC_URL || "");
+    const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const contract = new ethers.Contract(deployment.address, deployment.abi, provider);
+
+    const tokenIds = await contract.getAllTokenIds();
+    const edits = [];
+
+    for (const id of tokenIds) {
+      try {
+        const details = await contract.getEditDetails(id);
+        let metadata = {};
+        try { metadata = JSON.parse(details.metadata); } catch { metadata = {}; }
+
+        const entry = {
+          tokenId: id.toString(),
+          title: metadata.title || `Token #${id}`,
+          author: details.author,
+          licenseType: details.licenseType,
+          isActive: details.isActive,
+          ipfsCID: details.ipfsCID,
+          timestamp: Number(details.timestamp),
+          sequence: metadata.sequencePreview || "",
+        };
+        sequenceCache.set(id.toString(), entry);
+        edits.push(entry);
+      } catch (err) {
+        console.warn(`Failed to fetch token ${id}:`, err.message);
+      }
+    }
+
+    lastCacheTime = now;
+    return edits.length > 0 ? edits : getAllEditsFromDatabase();
+  } catch (err) {
+    console.warn(`[similarity] Blockchain fetch failed (${err.message}), falling back to database`);
+    return getAllEditsFromDatabase();
+  }
+}
+
+/**
+ * Fallback: Get all gene edits from database
+ */
+async function getAllEditsFromDatabase() {
+  try {
+    const edits = await GeneEdit.find({ status: "approved" }).lean().catch(() => []);
+    return edits.map(e => ({
+      tokenId: e.tokenId || e._id.toString(),
+      title: e.title,
+      author: e.authorWallet,
+      licenseType: e.licenseType,
+      isActive: true,
+      ipfsCID: e.ipfsCID,
+      timestamp: new Date(e.createdAt).getTime() / 1000,
+      sequence: "", // Database doesn't store full sequence, only blockchain does
+      geneEditId: e._id.toString(),
+    }));
+  } catch (err) {
+    console.error("[similarity] Failed to fetch from database:", err.message);
+    return [];
+  }
 }
 
 /**
@@ -133,7 +164,17 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "No valid DNA bases (ATGCN) found in sequence." });
     }
 
-    const edits = await getAllEditsWithSequences();
+    let edits;
+    try {
+      edits = await getAllEditsWithSequences();
+    } catch (err) {
+      console.error("[similarity] Error loading edits:", err.message);
+      return res.status(503).json({ error: "Similarity database unavailable. Please try again later." });
+    }
+
+    if (!edits || edits.length === 0) {
+      return res.json({ results: [], totalCompared: 0, queryLength: normalized.length });
+    }
 
     const results = edits
       .filter((e) => e.sequence && e.sequence.length >= 5)
@@ -149,8 +190,8 @@ router.post("/", async (req, res) => {
 
     res.json({ results, totalCompared: edits.length, queryLength: normalized.length });
   } catch (err) {
-    console.error("[similarity] Error:", err.message);
-    res.status(500).json({ error: err.message });
+    console.error("[similarity] Error:", err.message, err.stack);
+    res.status(500).json({ error: "Similarity check failed. Please try again later." });
   }
 });
 
@@ -163,8 +204,16 @@ router.post("/report", async (req, res) => {
     const kmerSize = Number(req.body.kmerSize || 5);
     const normalized = parseFasta(sequence) || sequence.toUpperCase().replace(/[^ATGCN]/g, "");
     if (normalized.length < kmerSize) return res.status(400).json({ error: "No valid DNA bases found in sequence." });
-    const edits = await getAllEditsWithSequences();
-    const rows = await Promise.all(edits
+    
+    let edits;
+    try {
+      edits = await getAllEditsWithSequences();
+    } catch (err) {
+      console.error("[similarity/report] Error loading edits:", err.message);
+      edits = [];
+    }
+
+    const rows = await Promise.all((edits || [])
       .filter((e) => e.sequence && e.sequence.length >= kmerSize && String(e.geneEditId || "") !== String(excludeGeneEditId || ""))
       .map(async (e) => {
         const stats = kmerStats(normalized, e.sequence, kmerSize);
@@ -211,8 +260,8 @@ router.post("/report", async (req, res) => {
     }).catch(() => {});
     res.json({ ...report, sequenceHash, reportId: saved?._id });
   } catch (err) {
-    console.error("[similarity/report] Error:", err.message);
-    res.status(500).json({ error: err.message });
+    console.error("[similarity/report] Error:", err.message, err.stack);
+    res.status(500).json({ error: "Similarity report generation failed. Please try again later." });
   }
 });
 

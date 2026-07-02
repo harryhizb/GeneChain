@@ -10,6 +10,9 @@ function publicUser(user) {
   if (!user) return null;
   return {
     walletAddress: user.walletAddress,
+    did: user.did,
+    walletType: user.walletType,
+    authProvider: user.authProvider,
     displayName: user.displayName || user.username,
     institution: user.institution,
     institutionId: user.institutionId,
@@ -100,7 +103,9 @@ router.get("/:certificateId", async (req, res, next) => {
       $or: [{ certificateNumber: id }, ...(id.match(/^[a-f\d]{24}$/i) ? [{ _id: id }] : [])],
     }).lean();
     if (!cert) return res.status(404).json({ error: "Certificate not found." });
-    res.json(await hydrateCertificate(cert));
+    const payload = await hydrateCertificate(cert);
+    await AuditLog.create({ action: "public_verification_performed", actor: "public", actorRole: "public", targetType: "certificate", targetId: id }).catch(() => {});
+    res.json(payload);
   } catch (err) {
     next(err);
   }

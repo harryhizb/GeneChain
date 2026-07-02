@@ -14,6 +14,9 @@ export function AuthProvider({ children }) {
     email: null,
     username: null,
     name: null,
+    did: null,
+    authProvider: null,
+    walletType: null,
     token: null,
     isAuthenticated: false,
   });
@@ -27,6 +30,9 @@ export function AuthProvider({ children }) {
       email: session.email || null,
       username: session.username || null,
       name: session.name || null,
+      did: session.did || null,
+      authProvider: session.authProvider || null,
+      walletType: session.walletType || null,
       token: session.token,
       isAuthenticated: true,
     });
@@ -60,6 +66,12 @@ export function AuthProvider({ children }) {
     applySession({ role: "researcher", walletAddress, token, username });
   }, [applySession]);
 
+  const loginWithIdentity = useCallback((session) => {
+    sessionStorage.setItem("userToken", session.token);
+    localStorage.removeItem("adminToken");
+    applySession(session);
+  }, [applySession]);
+
   const loginAsAdmin = useCallback((token, email, name) => {
     localStorage.setItem("adminToken", token);
     sessionStorage.removeItem("userToken");
@@ -69,7 +81,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     localStorage.removeItem("adminToken");
     sessionStorage.removeItem("userToken");
-    setState({ role: null, walletAddress: null, address: null, email: null, username: null, name: null, token: null, isAuthenticated: false });
+    setState({ role: null, walletAddress: null, address: null, email: null, username: null, name: null, did: null, authProvider: null, walletType: null, token: null, isAuthenticated: false });
     try { navigate?.("/"); } catch { /* provider can mount outside router in tests */ }
   }, [navigate]);
 
@@ -78,12 +90,13 @@ export function AuthProvider({ children }) {
     adminToken: state.role === "admin" ? state.token : null,
     isLoading,
     loginAsUser,
+    loginWithIdentity,
     loginAsAdmin,
     logout,
     getAuthHeader: () => state.token ? { Authorization: `Bearer ${state.token}` } : {},
     isAdmin: () => state.role === "admin",
     isUser: () => state.role === "researcher",
-  }), [state, isLoading, loginAsUser, loginAsAdmin, logout]);
+  }), [state, isLoading, loginAsUser, loginWithIdentity, loginAsAdmin, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

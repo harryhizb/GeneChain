@@ -118,7 +118,7 @@ function agreementChecks(payload) {
     { label: "Status is approved", passed: agreement.status === "approved" },
     { label: "Licensee wallet matches requester", passed: license ? String(license.requesterWallet).toLowerCase() === String(agreement.requesterAddress).toLowerCase() : true },
     { label: "Gene edit exists", passed: Boolean(geneEdit) },
-    { label: "Gene edit certificate verified", passed: ["verified", "approved"].includes(certificate?.status) || geneEdit?.status === "approved" },
+    { label: "Gene edit certificate registered", passed: ["registered", "verified"].includes(certificate?.status) || geneEdit?.status === "registered" },
     { label: "On-chain approval transaction available", passed: Boolean(agreement.txHash || license?.txHash || license?.transactionHash), optional: true },
     { label: "Verification hash matches", passed: agreement.verificationHash === expectedHash },
   ];
@@ -160,8 +160,8 @@ router.post("/request", verifyUser, async (req, res, next) => {
     const { tokenId, geneEditId, purpose, transactionHash } = req.body;
     const edit = geneEditId
       ? await GeneEdit.findById(geneEditId)
-      : await GeneEdit.findOne({ tokenId: Number(tokenId), status: { $in: ["approved", "flagged"] } });
-    if (!edit) return res.status(404).json({ error: "Approved gene edit not found." });
+      : await GeneEdit.findOne({ tokenId: Number(tokenId), status: "registered" });
+    if (!edit) return res.status(404).json({ error: "Registered gene edit not found." });
     if (edit.authorWallet === req.user.walletAddress) return res.status(409).json({ error: "Owners cannot request their own license." });
     const cert = await RegistrationLicense.findOne({ geneEditId: edit._id });
     const id = formatAgreementId();
@@ -336,8 +336,8 @@ router.get("/:agreementId/access", verifyUser, async (req, res, next) => {
       allowed = false; reason = "License not approved.";
     } else if (agreement.verificationStatus !== "verified") {
       allowed = false; reason = "License verification required.";
-    } else if (!(geneEdit?.status === "approved" || certificate?.status === "verified")) {
-      allowed = false; reason = "Certificate not verified.";
+    } else if (!(geneEdit?.status === "registered" || certificate?.status === "registered")) {
+      allowed = false; reason = "Gene edit registration is not active.";
     }
     await AuditLog.create({
       action: allowed ? "license_access_granted" : "license_access_denied",
@@ -390,8 +390,8 @@ router.post("/:agreementId/approval-upload", verifyUser, async (req, res, next) 
       allowed = false; reason = "License not approved.";
     } else if (agreement.verificationStatus !== "verified") {
       allowed = false; reason = "License verification required before uploading approval.";
-    } else if (!(geneEdit?.status === "approved" || certificate?.status === "verified")) {
-      allowed = false; reason = "Original gene edit certificate is not verified.";
+    } else if (!(geneEdit?.status === "registered" || certificate?.status === "registered")) {
+      allowed = false; reason = "Original gene edit registration is not active.";
     } else if (!certificateText.includes(agreement.agreementId) || !certificateText.includes(agreement.verificationHash)) {
       allowed = false; reason = "Uploaded approval certificate does not match this license agreement.";
     }
