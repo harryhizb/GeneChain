@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "../components/ui.jsx";
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 export default function EventExplorer() {
   const [events, setEvents] = useState([]);
   const [health, setHealth] = useState(null);

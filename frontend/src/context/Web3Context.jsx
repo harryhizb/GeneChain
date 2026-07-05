@@ -6,7 +6,7 @@ import { useAuth } from "./AuthContext.jsx";
 
 const Web3Context = createContext(null);
 export const useWeb3 = () => useContext(Web3Context);
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 
 const NETWORK_NAMES = { 11155111: "Sepolia", 31337: "Hardhat Local" };
 

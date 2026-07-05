@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { EmptyState } from "../components/ui.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const short = (value) => value ? `${value.slice(0, 6)}…${value.slice(-4)}` : "Not available";
 
 function Metric({ icon: Icon, label, value, hint }) {

@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const IPFS_GATEWAY = import.meta.env.VITE_IPFS_GATEWAY || "https://gateway.pinata.cloud/ipfs";
 
 /**

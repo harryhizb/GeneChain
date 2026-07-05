@@ -8,7 +8,7 @@ import Modal from "./Modal.jsx";
 import { HashDisplay } from "./ui.jsx";
 import LicenseAgreementBuilder from "./LicenseAgreementBuilder.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS || "";
 
 const LICENSE = {

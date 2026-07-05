@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import ProfileCard from "../components/ProfileCard.jsx";
 import { DemoLabel, EmptyState, FilterBar, PageHeader } from "../components/ui.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const DEMO = [
   { walletAddress: "0x0000000000000000000000000000000000000001", displayName: "Demo Preview Researcher", institution: "Demo Genome Lab", title: "CRISPR Researcher", researchAreas: ["CRISPR", "Synthetic Biology"], verifiedResearcher: true, stats: { approvedGeneEdits: 3, certificatesVerified: 2 } },
 ];

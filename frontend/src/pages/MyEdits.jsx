@@ -7,7 +7,7 @@ import StatusBadge from "../components/StatusBadge.jsx";
 import { EmptyState, FilterBar, HashDisplay, PageHeader, Timeline } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const STATUS_FILTERS = ["all", "draft", "registered", "duplicate_blocked", "inactive"];
 
 export default function MyEdits() {

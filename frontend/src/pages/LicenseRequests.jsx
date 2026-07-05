@@ -8,7 +8,7 @@ import LicenseRequestTabs from "../components/LicenseRequestTabs.jsx";
 import RejectLicenseModal from "../components/RejectLicenseModal.jsx";
 import { EmptyState, FilterBar, PageHeader } from "../components/ui.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const FILTERS = ["All", "Pending", "Approved", "Rejected", "Verified"];
 
 export default function LicenseRequests() {

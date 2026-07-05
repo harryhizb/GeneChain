@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Activity, Cloud, Database, KeyRound, Network, Server } from "lucide-react";
 import { PageHeader } from "../components/ui.jsx";
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 export default function SystemHealth() {
   const [health, setHealth] = useState(null);
   useEffect(() => { fetch(`${API}/api/health`).then((r) => r.json()).then(setHealth).catch(() => setHealth({ status: "offline" })); }, []);

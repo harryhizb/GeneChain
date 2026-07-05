@@ -4,7 +4,7 @@ import InstitutionCard from "../components/InstitutionCard.jsx";
 import ProfileCard from "../components/ProfileCard.jsx";
 import { EmptyState, PageHeader } from "../components/ui.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 
 export default function InstitutionDetail() {
   const { id } = useParams();

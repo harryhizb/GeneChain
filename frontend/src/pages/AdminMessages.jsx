@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { PageHeader } from '../components/ui.jsx';
 import { MessageCircle, Search, Trash2 } from 'lucide-react';
 
-const API = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 
 function initials(value = "U") {
   return value.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "U";

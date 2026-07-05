@@ -5,7 +5,7 @@ import { encryptFile } from "../utils/encryption.js";
 import LicenseStatusBadge from "./LicenseStatusBadge.jsx";
 import ProfileMiniCard from "./ProfileMiniCard.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 
 export default function LicenseRequestCard({ item, direction, onApprove, onReject, getAuthHeader, onChanged }) {
   const [showPreview, setShowPreview] = useState(false);

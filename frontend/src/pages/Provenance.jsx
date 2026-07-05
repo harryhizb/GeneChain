@@ -6,7 +6,7 @@ import { getIPFSUrl } from "../utils/ipfs.js";
 import { EmptyState, HashDisplay, NetworkBadge, PageHeader, Timeline } from "../components/ui.jsx";
 import DataIntegrityInspector from "../components/DataIntegrityInspector.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 
 function downloadCertificate(edit, networkName) {
   const date = new Date(edit.timestamp * 1000).toLocaleString();

@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import NFTCard from "../components/NFTCard.jsx";
 import { HashDisplay, NetworkBadge, PageHeader, Timeline } from "../components/ui.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const ORGANISMS = ["E. coli", "D. melanogaster", "S. cerevisiae", "H. sapiens", "Other"];
 const CATEGORIES = ["CRISPR", "Base Editing", "Prime Editing", "Other"];
 const LICENSES = ["CC-BY", "CC0", "MIT", "Custom"];

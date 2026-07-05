@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import NFTCard from "../components/NFTCard.jsx";
 import { DemoLabel, EmptyState, FilterBar, PageHeader, StatCard } from "../components/ui.jsx";
 
-const API = import.meta.env.VITE_BACKEND_URL || "http://localhost:3001";
+const API = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || "http://localhost:3001").replace(/\/$/, "");
 const LICENSES = ["All", "CC-BY", "CC-BY-NC", "CC0", "MIT", "All-Rights-Reserved", "Custom"];
 const DEMO = [
   { _id: "registry-demo-1", tokenId: 201, title: "Synthetic CRISPR Insert Registry Record", organism: "E. coli", targetLoci: "galK", licenseType: "CC-BY", status: "registered", authorWallet: "0x3f4dD345D29b501d98F4d5e1E833a6ac60f7CE32", ipfsCID: "bafkreipublicregistrypreview001", similarityScore: 12, demo: true },
